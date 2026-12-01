@@ -7,3 +7,11 @@ Implement task 1: specify the service. Write `API.md` containing the required in
 
 ### Output Review: 
 Codex added `API.md` and `api.schema.json`. I reviewed `API.md` to make sure it had all the required information. In the JSON schema `api.schema.json`, `ProgramInput` accepts name, source, and optional description. A returned `Program` also requires server-generated fields: id, timestamps, and revision. It also contains schemas for health responses and error responses.
+
+## Prompt 2
+
+### Prompt:
+Implement task 2: database service.
+
+### Output Review:
+Codex added `database_.py` files. These files divide the service into separate responsibilities: `database_app.py` receives HTTP requests, calls the service, and returns JSON and status codes; `database_validation.py` does input validation; `database_service.py` applies CRUD operations; `database_store.py` defines the storage interface; `database_errors.py` defines errors. Codex also added `test_database.py`, which tests CRUD operations, test cases, input validation, and HTTP status codes. Running the file with `python -B -m unittest discover -s MySolution/tests -t . -v` passes all tests. 
