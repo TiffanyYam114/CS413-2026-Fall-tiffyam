@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LAMBDA-studio storage API v1 bodies",
+  "description": "Select the definition named in API.md to validate a particular request or response. HTTP headers, byte limits, uniqueness, and state changes are checked by the service.",
+  "anyOf": [
+    { "$ref": "#/$defs/ProgramInput" },
+    { "$ref": "#/$defs/CollectionInput" },
+    { "$ref": "#/$defs/CaseInput" },
+    { "$ref": "#/$defs/HealthResponse" },
+    { "$ref": "#/$defs/ProgramResponse" },
+    { "$ref": "#/$defs/CollectionResponse" },
+    { "$ref": "#/$defs/ProgramListResponse" },
+    { "$ref": "#/$defs/CollectionListResponse" },
+    { "$ref": "#/$defs/ErrorResponse" }
+  ],
+  "$defs": {
+    "Id": {
+      "type": "string", "minLength": 1, "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "description": "An opaque service-generated ID. Clients copy it without interpreting it."
+    },
+    "NameInput": {
+      "type": "string", "minLength": 1, "maxLength": 200, "pattern": "\\S",
+      "description": "Trim leading and trailing whitespace before storing. Reject blank names."
+    },
+    "StoredName": {
+      "type": "string", "minLength": 1, "maxLength": 200,
+      "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+    },
+    "Source": {
+      "type": "string", "minLength": 1, "maxLength": 65536,
+      "description": "Also limited to 65,536 UTF-8 bytes by the service. Stored exactly as sent."
+    },
+    "Description": { "type": "string", "maxLength": 2000, "default": "" },
+    "Timestamp": {
+      "type": "string", "format": "date-time", "pattern": "Z$",
+      "description": "UTC ISO 8601 timestamp ending in Z."
+    },
+    "Revision": { "type": "integer", "minimum": 1 },
+    "Expected": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "value"],
+          "properties": {
+            "kind": { "const": "value" },
+            "value": { "type": "string", "maxLength": 65536 }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "category"],
+          "properties": {
+            "kind": { "const": "error" },
+            "category": { "enum": ["syntax", "type"] }
+          }
+        }
+      ]
+    },
+    "ProgramInput": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "source"],
+      "properties": {
+        "name": { "$ref": "#/$defs/NameInput" },
+        "source": { "$ref": "#/$defs/Source" },
+        "description": { "$ref": "#/$defs/Description" }
+      }
+    },
+    "CollectionInput": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "$ref": "#/$defs/NameInput" },
+        "description": { "$ref": "#/$defs/Description" }
+      }
+    },
+    "CaseInput": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "source", "expected"],
+      "properties": {
+        "name": { "$ref": "#/$defs/NameInput" },
+        "source": { "$ref": "#/$defs/Source" },
+        "expected": { "$ref": "#/$defs/Expected" },
+        "description": { "$ref": "#/$defs/Description" }
+      }
+    },
+    "Program": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "name", "source", "description", "created_at", "updated_at", "revision"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "name": { "$ref": "#/$defs/StoredName" },
+        "source": { "$ref": "#/$defs/Source" },
+        "description": { "$ref": "#/$defs/Description" },
+        "created_at": { "$ref": "#/$defs/Timestamp" },
+        "updated_at": { "$ref": "#/$defs/Timestamp" },
+        "revision": { "$ref": "#/$defs/Revision" }
+      }
+    },
+    "Case": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "name", "source", "expected", "description"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "name": { "$ref": "#/$defs/StoredName" },
+        "source": { "$ref": "#/$defs/Source" },
+        "expected": { "$ref": "#/$defs/Expected" },
+        "description": { "$ref": "#/$defs/Description" }
+      }
+    },
+    "Collection": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "name", "description", "created_at", "updated_at", "revision", "cases"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "name": { "$ref": "#/$defs/StoredName" },
+        "description": { "$ref": "#/$defs/Description" },
+        "created_at": { "$ref": "#/$defs/Timestamp" },
+        "updated_at": { "$ref": "#/$defs/Timestamp" },
+        "revision": { "$ref": "#/$defs/Revision" },
+        "cases": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/Case" } }
+      }
+    },
+    "HealthResponse": {
+      "type": "object", "additionalProperties": false,
+      "required": ["status", "version"],
+      "properties": { "status": { "const": "ok" }, "version": { "const": "1.0" } }
+    },
+    "ProgramResponse": {
+      "type": "object", "additionalProperties": false, "required": ["program"],
+      "properties": { "program": { "$ref": "#/$defs/Program" } }
+    },
+    "CollectionResponse": {
+      "type": "object", "additionalProperties": false, "required": ["collection"],
+      "properties": { "collection": { "$ref": "#/$defs/Collection" } }
+    },
+    "Cursor": {
+      "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "ProgramListResponse": {
+      "type": "object", "additionalProperties": false, "required": ["items", "next_cursor"],
+      "properties": {
+        "items": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/Program" } },
+        "next_cursor": { "oneOf": [{ "$ref": "#/$defs/Cursor" }, { "type": "null" }] }
+      }
+    },
+    "CollectionListResponse": {
+      "type": "object", "additionalProperties": false, "required": ["items", "next_cursor"],
+      "properties": {
+        "items": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/Collection" } },
+        "next_cursor": { "oneOf": [{ "$ref": "#/$defs/Cursor" }, { "type": "null" }] }
+      }
+    },
+    "ErrorResponse": {
+      "type": "object", "additionalProperties": false, "required": ["error"],
+      "properties": {
+        "error": {
+          "type": "object", "additionalProperties": false, "required": ["code", "message"],
+          "properties": {
+            "code": { "enum": ["invalid_request", "record_not_found", "duplicate_name", "revision_conflict", "capacity_limit", "internal_error", "method_not_allowed", "request_too_large", "unsupported_media_type", "precondition_required"] },
+            "message": { "type": "string", "minLength": 1 },
+            "current_revision": { "$ref": "#/$defs/Revision" }
+          },
+          "if": { "properties": { "code": { "const": "revision_conflict" } }, "required": ["code"] },
+          "then": { "required": ["current_revision"] },
+          "else": { "not": { "required": ["current_revision"] } }
+        }
+      }
+    }
+  }
+}
