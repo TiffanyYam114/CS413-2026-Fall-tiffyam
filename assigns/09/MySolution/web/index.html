@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Save LAMBDA programs and run reusable test collections.">
+  <title>LAMBDA studio</title>
+  <link rel="stylesheet" href="/web/styles.css">
+  <script type="module" src="/web/app.mjs"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div><span class="eyebrow">A PLACE TO BUILD AND CHECK</span><h1>LAMBDA studio<span class="accent">.</span></h1>
+      <p>Keep your programs together. Turn examples into repeatable tests.</p></div>
+    <span class="tag">Local workspace</span>
+  </header>
+  <main>
+    <aside class="lifetime"><strong>Temporary storage.</strong> Saved data survives browser reloads, but all programs and tests are cleared when the database service stops.</aside>
+    <div id="notice" role="status" aria-live="polite">Loading saved programs and collections…</div>
+    <div class="workspace">
+      <section class="panel" aria-labelledby="program-title">
+        <div class="panel-heading"><h2 id="program-title">Programs</h2><span id="program-state" class="state">New program</span></div>
+        <div class="picker"><label for="program-list">Saved programs</label>
+          <select id="program-list"><option value="">Choose a program</option></select>
+          <div class="toolbar"><button id="program-open" type="button">Open</button><button id="program-new" type="button">New program</button><button id="program-refresh" type="button">Refresh list</button></div>
+        </div>
+        <p id="program-conflict" class="conflict" role="alert" hidden>The saved program has changed. Your edits are still here. Use “Reload server copy” to load the newer version.</p>
+        <form id="program-form">
+          <fieldset id="program-fields">
+            <label for="program-name">Name</label><input id="program-name" required maxlength="200" autocomplete="off">
+            <label for="program-source">LAMBDA source</label><textarea id="program-source" class="source program-source" required spellcheck="false" placeholder="40 + 2"></textarea>
+            <label for="program-description">Description <span class="optional">optional</span></label><textarea id="program-description" maxlength="2000" rows="2"></textarea>
+            <div class="toolbar"><button class="primary" type="submit">Save program</button><button id="program-reload" type="button">Reload server copy</button><button id="program-delete" class="danger" type="button">Delete</button></div>
+          </fieldset>
+        </form>
+      </section>
+      <section class="panel" aria-labelledby="collection-title">
+        <div class="panel-heading"><h2 id="collection-title">Test collections</h2><span id="collection-state" class="state">New collection</span></div>
+        <div class="picker"><label for="collection-list">Saved collections</label>
+          <select id="collection-list"><option value="">Choose a collection</option></select>
+          <div class="toolbar"><button id="collection-open" type="button">Open</button><button id="collection-new" type="button">New collection</button><button id="collection-refresh" type="button">Refresh list</button></div>
+        </div>
+        <p id="collection-conflict" class="conflict" role="alert" hidden>The saved collection has changed. Your edits are still here. Use “Reload server copy” before trying again.</p>
+        <form id="collection-form">
+          <fieldset id="collection-fields">
+            <div class="metadata-grid"><div><label for="collection-name">Name</label><input id="collection-name" required maxlength="200" autocomplete="off"></div>
+              <div><label for="collection-description">Description <span class="optional">optional</span></label><input id="collection-description" maxlength="2000"></div></div>
+            <div class="toolbar"><button class="primary" type="submit">Save collection</button><button id="collection-reload" type="button">Reload server copy</button><button id="collection-delete" class="danger" type="button">Delete</button></div>
+          </fieldset>
+        </form>
+        <div class="case-section">
+          <div class="panel-heading"><h3>Cases</h3><span id="case-state" class="state">Save a collection first</span></div>
+          <p id="case-help" class="hint">Each case saves its own source snapshot. Program edits cannot change it.</p>
+          <fieldset id="case-fields" disabled>
+            <label for="case-list">Cases in saved order</label><select id="case-list"><option value="">New case</option></select>
+            <div class="toolbar"><button id="case-open" type="button">Edit selected case</button><button id="case-new" type="button">New case</button><button id="case-use-program" type="button">Use program source</button></div>
+            <form id="case-form">
+              <label for="case-name">Case name</label><input id="case-name" required maxlength="200" autocomplete="off">
+              <label for="case-source">Source snapshot</label><textarea id="case-source" class="source" required spellcheck="false" placeholder="40 + 2"></textarea>
+              <div class="expectation-grid"><div><label for="case-kind">Expected outcome</label><select id="case-kind"><option value="value">Formatted value</option><option value="syntax">Syntax error</option><option value="type">Type error</option></select></div>
+                <div id="case-value-wrap"><label for="case-value">Exact formatted value</label><input id="case-value" maxlength="65536" placeholder="42"></div></div>
+              <label for="case-description">Description <span class="optional">optional</span></label><input id="case-description" maxlength="2000">
+              <div class="toolbar"><button id="case-save" class="primary" type="submit">Add case</button><button id="case-delete" class="danger" type="button">Delete case</button></div>
+            </form>
+          </fieldset>
+        </div>
+      </section>
+    </div>
+    <section class="panel results" aria-labelledby="results-title">
+      <div class="panel-heading"><div><h2 id="results-title">Collection results</h2><p class="hint">Run saved cases through LAMBDA3. Unsaved edits are not included.</p></div><button id="run-collection" class="primary" type="button" disabled>Run saved cases</button></div>
+      <p id="run-status" role="status" aria-live="polite">Open a saved collection to run it.</p>
+      <div class="table-scroll"><table><thead><tr><th scope="col">Case</th><th scope="col">Expected</th><th scope="col">Actual</th><th scope="col">Result</th><th scope="col">Input used</th></tr></thead><tbody id="results-body"><tr><td colspan="5" class="empty">Your test results will appear here.</td></tr></tbody></table></div>
+      <p class="hint examples">Try a value case: <code>40 + 2</code> with expected value <code>42</code>. Try a syntax error case: <code>(</code> with expected outcome “Syntax error”.</p>
+    </section>
+  </main>
+  <footer>LAMBDA studio · Assignment 9 · In-memory storage</footer>
+  <noscript>This studio needs JavaScript enabled.</noscript>
+</body>
+</html>
