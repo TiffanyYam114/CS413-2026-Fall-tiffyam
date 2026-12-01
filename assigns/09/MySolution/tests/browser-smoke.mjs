@@ -97,11 +97,27 @@ try {
   await click('case-new');
   await fill('case-name', 'syntax case'); await fill('case-source', '('); await fill('case-kind', 'syntax');
   await submit('case-form'); await waitText('notice', 'Case saved.');
+  await click('case-new');
+  await fill('case-name', 'intentional mismatch'); await fill('case-source', '1');
+  await fill('case-kind', 'value'); await fill('case-value', '999');
+  await submit('case-form'); await waitText('notice', 'Case saved.');
+  await click('case-new');
+  await fill('case-name', 'continues after mismatch'); await fill('case-source', '2'); await fill('case-value', '2');
+  await submit('case-form'); await waitText('notice', 'Case saved.');
   await click('collection-reload'); await waitText('notice', 'Collection loaded');
-  assert.equal(await evaluate("document.getElementById('case-list').options.length"), 3);
-  await click('run-collection'); await waitText('run-status', '2 passed, 0 failed');
-  assert.equal(await evaluate("document.querySelectorAll('#results-body .passed').length"), 2);
+  assert.equal(await evaluate("document.getElementById('case-list').options.length"), 5);
+  const firstCaseId = await evaluate("document.getElementById('case-list').options[1].value");
+  await fill('case-list', firstCaseId); await click('case-open');
+  await click('run-collection');
+  await fill('case-source', '999'); await fill('case-value', '999');
+  await waitText('run-status', '3 passed, 1 failed');
+  assert.equal(await evaluate("document.querySelectorAll('#results-body .passed').length"), 3);
+  assert.equal(await evaluate("document.querySelectorAll('#results-body .failed').length"), 1);
+  assert.equal(await evaluate("document.querySelector('#results-body tr:last-child .passed').textContent"), 'PASS');
+  assert.equal(await value('case-source'), '999');
+  await waitText('case-state', 'Unsaved case edits');
   assert.match(await evaluate("document.querySelector('#results-body pre').textContent"), /40 \+ 2/);
+  assert.equal(await evaluate("document.querySelector('#results-body tr td:nth-child(2)').textContent"), '"42"');
   if (process.env.STUDIO_SCREENSHOT) {
     const screenshot = await call('Page.captureScreenshot', {format: 'png', captureBeyondViewport: true});
     await writeFile(process.env.STUDIO_SCREENSHOT, Buffer.from(screenshot.data, 'base64'));
@@ -112,12 +128,12 @@ try {
   assert.equal(await evaluate('document.documentElement.scrollWidth <= window.innerWidth'), true);
   await call('Emulation.setDeviceMetricsOverride', {width: 1360, height: 1600, deviceScaleFactor: 1, mobile: false});
 
-  const firstCaseId = await evaluate("document.getElementById('case-list').options[1].value");
+  await click('collection-reload'); await waitText('notice', 'Collection loaded');
   await fill('case-list', firstCaseId); await click('case-open');
   await fill('case-source', '41 + 1'); await submit('case-form'); await waitText('notice', 'Case saved.');
   assert.equal(await value('case-list'), firstCaseId);
   await click('case-delete'); await waitText('notice', 'Case deleted.');
-  assert.equal(await evaluate("document.getElementById('case-list').options.length"), 2);
+  assert.equal(await evaluate("document.getElementById('case-list').options.length"), 4);
   assert.equal(exceptions.length, 0, JSON.stringify(exceptions));
   console.log('Browser check passed: save/reload, unsaved edits, stale conflict/reload, case CRUD, real LAMBDA3 success/error results.');
 } finally {

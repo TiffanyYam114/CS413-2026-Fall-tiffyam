@@ -3,7 +3,7 @@
 ## Purpose and lifetime
 
 This is the version 1.0 contract for the Assignment 9 database service.
-It describes the service to be built in Task 2.
+It describes the database service implemented in Task 2.
 
 The service stores programs and test collections in Python process memory.
 Browser reloads do not remove saved data. **Stopping or restarting the service
@@ -16,7 +16,7 @@ Invalid LAMBDA code may be saved because source is just text to this database.
 
 ## Transport and JSON schemas
 
-The planned local base URL is `http://127.0.0.1:8001/api/v1`.
+The local base URL is `http://127.0.0.1:8001/api/v1`.
 The Assign07 execution service keeps its separate `/rpc` interface on port 8000.
 This is a local, single-user service with no login system.
 
@@ -32,7 +32,7 @@ JSON content type. Other successful operations return JSON as shown below.
 Responses use `Cache-Control: no-store` so clients fetch current data.
 GET and DELETE requests have no body; a nonempty body returns `400`.
 
-[api.schema.json](api.schema.json) uses JSON Schema Draft 2020-12. The route
+`api.schema.json` uses JSON Schema Draft 2020-12. The route
 table names the `$defs` entry for each body. For example, `ProgramInput`
 means `api.schema.json#/$defs/ProgramInput`. All error bodies use
 `ErrorResponse`. A dash means no body, so no body schema applies.
@@ -74,6 +74,8 @@ Deleting a whole record has no new revision and returns no `ETag`.
 Only the methods above are supported. Other methods on a known path return
 `405` and an `Allow` header listing its supported methods. Unknown paths
 return `404`. Paths have no trailing slash; an extra slash returns `404`.
+HEAD is also unsupported. As required by HTTP, its response has no body,
+including when its status is an error.
 
 ## Fields and rules
 

@@ -13,7 +13,7 @@ from .rpc_errors import RpcError, internal_error
 
 # LAMBDA3 imports its sibling basics0 module. Resolve it from this file so
 # starting the server from a different directory still uses the provided code.
-LAMBDA3_DIRECTORY = Path(__file__).resolve().parents[1] / "LAMBDA3"
+LAMBDA3_DIRECTORY = Path(__file__).with_name("LAMBDA3")
 sys.path.insert(0, str(LAMBDA3_DIRECTORY))
 import lambda3  # noqa: E402
 

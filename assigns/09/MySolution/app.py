@@ -1,4 +1,4 @@
-"""HTTP transport. Start from assigns/07 with: python -m MySolution.app"""
+"""LAMBDA3 HTTP transport. From assigns/09: python -B -m MySolution.app"""
 
 import json
 import math

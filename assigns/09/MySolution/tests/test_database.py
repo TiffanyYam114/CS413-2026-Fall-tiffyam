@@ -1,7 +1,10 @@
 """Exercise the database through Flask's HTTP test client."""
 
 from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 import json
+from pathlib import Path
+import re
 from threading import Barrier
 import unittest
 from unittest.mock import patch
@@ -31,6 +34,13 @@ class DatabaseTests(unittest.TestCase):
         if code:
             self.assertEqual(value["error"]["code"], code)
             schema = "ErrorResponse"
+        if schema is None and status < 400:
+            if "program" in value:
+                schema = "ProgramResponse"
+            elif "collection" in value:
+                schema = "CollectionResponse"
+            elif "items" in value:
+                schema = "CollectionListResponse" if "/collections" in response.request.path else "ProgramListResponse"
         if schema:
             Draft202012Validator({"$defs": SCHEMA["$defs"], "$ref": f"#/$defs/{schema}"},
                                  format_checker=FormatChecker()).validate(value)
@@ -268,9 +278,11 @@ class DatabaseTests(unittest.TestCase):
             self.check(self.client.get(BASE + "/programs/" + record_id), 400, code="invalid_request")
 
     def test_query_and_cursor_boundaries(self):
-        for query in ("limit=0", "limit=101", "limit=-1", "limit=1.5", "limit=", "limit=1&limit=2",
-                      "cursor=", "cursor=missing", "cursor=bad.token", "extra=1", "limit=" + "9" * 5000):
-            self.check(self.client.get(BASE + "/programs?" + query), 400, code="invalid_request")
+        for kind in ("programs", "collections"):
+            for query in ("limit=0", "limit=101", "limit=-1", "limit=1.5", "limit=", "limit=1&limit=2",
+                          "cursor=", "cursor=missing", "cursor=bad.token", "cursor=a&cursor=b", "extra=1",
+                          "limit=" + "9" * 5000):
+                self.check(self.client.get(BASE + f"/{kind}?" + query), 400, code="invalid_request")
         self.check(self.client.get(BASE + "/health?limit=1"), 400, code="invalid_request")
         self.check(self.client.get(BASE + "/programs?limit=100"), 200)
 
@@ -413,6 +425,271 @@ class DatabaseTests(unittest.TestCase):
         returned["name"] = "also changed"
         self.assertEqual(service.get("collections", collection["id"]), collection)
         self.assertEqual(create_app().test_client().get(BASE + "/collections").json["items"], [])
+
+    def test_program_update_validation_leaves_all_fields_unchanged(self):
+        record = self.program()
+        path = BASE + "/programs/" + record["id"]
+        valid = {"name": "Example", "source": "40 + 2"}
+        invalid_bodies = [
+            {}, {"source": "1"}, {"name": "x"},
+            *[{**valid, "name": value} for value in (None, False, [], "\t\n", "n" * 201)],
+            *[{**valid, "source": value} for value in (None, 42, "", "s" * 65537)],
+            *[{**valid, "description": value} for value in ([], "d" * 2001)],
+            *[{**valid, key: value} for key, value in (("id", "fake"), ("created_at", "now"),
+                                                       ("updated_at", "now"), ("revision", 9))],
+        ]
+        for body in invalid_bodies:
+            with self.subTest(body_fields=list(body)):
+                self.check(self.client.put(path, json=body, headers={"If-Match": '"1"'}),
+                           400, code="invalid_request")
+                self.assertEqual(self.client.get(path).json["program"], record)
+
+    def test_collection_validation_on_create_and_update(self):
+        original = self.add_case(self.collection())
+        path = BASE + "/collections/" + original["id"]
+        bodies = [None, [], {}, {"name": None}, {"name": 1}, {"name": "\t "},
+                  {"name": "n" * 201}, {"name": "x", "description": False},
+                  {"name": "x", "description": "d" * 2001},
+                  *[{"name": "x", field: value} for field, value in (
+                      ("id", "fake"), ("revision", 1), ("created_at", "now"),
+                      ("updated_at", "now"), ("cases", []), ("source", "1"))]]
+        for body in bodies:
+            for method, target in (("POST", BASE + "/collections"), ("PUT", path)):
+                with self.subTest(method=method, body_type=type(body).__name__):
+                    self.check(self.client.open(target, method=method, data=json.dumps(body),
+                                                content_type="application/json", headers={"If-Match": '"2"'}),
+                               400, code="invalid_request")
+                    self.assertEqual(self.client.get(path).json["collection"], original)
+                    self.assertEqual(len(self.client.get(BASE + "/collections").json["items"]), 1)
+
+    def test_case_validation_on_add_and_update(self):
+        original = self.add_case(self.collection())
+        path = BASE + "/collections/" + original["id"]
+        case_path = path + "/cases/" + original["cases"][0]["id"]
+        valid = {"name": "case", "source": "40 + 2", "expected": {"kind": "value", "value": "42"}}
+        bodies = [None, [], {}, *[{key: value for key, value in valid.items() if key != omitted}
+                                  for omitted in valid]]
+        for field, values in (
+            ("name", (False, None, [], " ", "n" * 201)),
+            ("source", (None, 1, "", "s" * 65537, "\u00e9" * 32769)),
+            ("description", (None, [], "d" * 2001)),
+            ("expected", (None, [], {}, {"kind": "value"}, {"kind": "error"},
+                          {"kind": "error", "category": "typecheck"},
+                          {"kind": "value", "value": "42", "extra": True})),
+        ):
+            bodies.extend({**valid, field: value} for value in values)
+        bodies.extend({**valid, field: value} for field, value in (
+            ("id", "fake"), ("revision", 2), ("created_at", "now"), ("program_id", "fake")))
+        for body in bodies:
+            for method, target in (("POST", path + "/cases"), ("PUT", case_path)):
+                with self.subTest(method=method, body_type=type(body).__name__):
+                    self.check(self.client.open(target, method=method, data=json.dumps(body),
+                                                content_type="application/json", headers={"If-Match": '"2"'}),
+                               400, code="invalid_request")
+                    self.assertEqual(self.client.get(path).json["collection"], original)
+
+    def test_exact_field_limits_are_accepted(self):
+        body = {"name": "n" * 200, "source": "\u00e9" * 32768, "description": "d" * 2000}
+        program = self.check(self.client.post(BASE + "/programs", json=body), 201)["program"]
+        self.assertEqual(program["source"], body["source"])
+        self.assertEqual(program["description"], body["description"])
+        collection = self.check(self.client.post(BASE + "/collections", json={
+            "name": "n" * 200, "description": "d" * 2000}), 201)["collection"]
+        path = BASE + f'/collections/{collection["id"]}/cases'
+        case_body = {**body, "expected": {"kind": "value", "value": "v" * 65536}}
+        # Send actual UTF-8 rather than JSON \u escapes, which would make the
+        # combined boundary fixture exceed the independent HTTP body limit.
+        saved = self.check(self.client.post(path, data=json.dumps(case_body, ensure_ascii=False).encode("utf-8"),
+                                            content_type="application/json", headers={"If-Match": '"1"'}), 201)["collection"]
+        self.assertEqual(saved["cases"][0]["expected"]["value"], "v" * 65536)
+
+    def test_duplicate_collection_and_case_updates_are_atomic(self):
+        first = self.add_case(self.collection("first"), "one")
+        first = self.add_case(first, "two")
+        self.collection("second")
+        path = BASE + "/collections/" + first["id"]
+        self.check(self.client.put(path, json={"name": " second "}, headers={"If-Match": '"3"'}),
+                   409, code="duplicate_name")
+        case_path = path + "/cases/" + first["cases"][0]["id"]
+        self.check(self.client.put(case_path, headers={"If-Match": '"3"'}, json={
+            "name": " two ", "source": "different", "expected": {"kind": "value", "value": "different"}}),
+                   409, code="duplicate_name")
+        self.assertEqual(self.client.get(path).json["collection"], first)
+
+    def test_case_mutations_require_current_collection_header(self):
+        original = self.add_case(self.collection())
+        path = BASE + "/collections/" + original["id"]
+        case_path = path + "/cases/" + original["cases"][0]["id"]
+        body = {"name": "case", "source": "1", "expected": {"kind": "value", "value": "1"}}
+        for method, target in (("POST", path + "/cases"), ("PUT", case_path), ("DELETE", case_path)):
+            for headers, status, code in (({}, 428, "precondition_required"),
+                                           ({"If-Match": "2"}, 400, "invalid_request"),
+                                           ({"If-Match": '"1"'}, 409, "revision_conflict")):
+                with self.subTest(method=method, status=status):
+                    response = self.client.open(target, method=method, headers=headers,
+                                                **({"json": body} if method != "DELETE" else {}))
+                    self.check(response, status, code=code)
+                    self.assertEqual(self.client.get(path).json["collection"], original)
+
+    def test_noop_updates_increment_once_and_preserve_creation_time(self):
+        for kind in ("programs", "collections"):
+            record = self.program() if kind == "programs" else self.collection()
+            original = deepcopy(record)
+            path = BASE + f'/{kind}/{record["id"]}'
+            body = {key: record[key] for key in ("name", "description")}
+            if kind == "programs":
+                body["source"] = record["source"]
+            with patch("MySolution.database_service.utc_now", return_value="2026-12-01T00:00:00.000000Z"):
+                response = self.client.put(path, json=body, headers={"If-Match": '"1"'})
+            updated = self.check(response, 200)["program" if kind == "programs" else "collection"]
+            self.assertEqual(updated, {**original, "revision": 2, "updated_at": "2026-12-01T00:00:00.000000Z"})
+            self.assertEqual(response.headers["ETag"], '"2"')
+        collection = self.add_case(self.collection("case revisions"))
+        path = BASE + f'/collections/{collection["id"]}/cases/{collection["cases"][0]["id"]}'
+        body = {key: value for key, value in collection["cases"][0].items() if key != "id"}
+        updated = self.check(self.client.put(path, json=body, headers={"If-Match": '"2"'}), 200)["collection"]
+        self.assertEqual(updated["revision"], 3)
+        self.assertEqual(updated["cases"], collection["cases"])
+        self.assertEqual(updated["created_at"], collection["created_at"])
+
+    def test_list_defaults_page_edges_and_tied_timestamps(self):
+        for kind, create in (("programs", self.program), ("collections", self.collection)):
+            with patch("MySolution.database_service.utc_now", return_value="2026-11-30T20:00:00Z"):
+                records = [create(f"record-{index}") for index in range(101)]
+            expected = sorted(records, key=lambda record: record["id"])
+            first = self.check(self.client.get(BASE + "/" + kind), 200)
+            self.assertEqual(first["items"], expected[:50])
+            second = self.check(self.client.get(BASE + f'/{kind}?cursor={first["next_cursor"]}'), 200)
+            self.assertEqual(second["items"], expected[50:100])
+            last_url = BASE + f'/{kind}?cursor={second["next_cursor"]}'
+            last = self.check(self.client.get(last_url), 200)
+            self.assertEqual(last, {"items": expected[100:], "next_cursor": None})
+            self.assertEqual(self.client.get(last_url).json, last)
+            maximum = self.check(self.client.get(BASE + f"/{kind}?limit=100"), 200)
+            self.assertEqual(maximum["items"], expected[:100])
+            self.assertEqual(self.client.get(BASE + f'/{kind}?cursor={maximum["next_cursor"]}').json["items"], expected[100:])
+
+    def test_collection_snapshot_preserves_edited_metadata_and_cases(self):
+        self.collection("first")
+        second = self.add_case(self.collection("second"))
+        third = self.add_case(self.collection("third"))
+        first_page = self.client.get(BASE + "/collections?limit=1").json
+        second_path = BASE + "/collections/" + second["id"]
+        self.check(self.client.put(second_path, json={"name": "renamed"}, headers={"If-Match": '"2"'}), 200)
+        self.check(self.client.put(second_path + "/cases/" + second["cases"][0]["id"],
+                                   headers={"If-Match": '"3"'}, json={"name": "new case name", "source": "99",
+                                   "expected": {"kind": "value", "value": "99"}}), 200)
+        self.check(self.client.delete(BASE + "/collections/" + third["id"], headers={"If-Match": '"2"'}), 204)
+        self.collection("added after snapshot")
+        page = self.check(self.client.get(BASE + f'/collections?cursor={first_page["next_cursor"]}'), 200)
+        self.assertEqual(page["items"], [second])
+        last = self.check(self.client.get(BASE + f'/collections?cursor={page["next_cursor"]}'), 200)
+        self.assertEqual(last, {"items": [third], "next_cursor": None})
+
+    def test_unknown_ids_and_case_errors_leave_existing_collection_unchanged(self):
+        collection = self.add_case(self.collection())
+        path = BASE + "/collections/" + collection["id"]
+        for kind in ("programs", "collections"):
+            self.check(self.client.get(BASE + f"/{kind}/unknown"), 404, code="record_not_found")
+        for tag in (None, '"1"', '"999"'):
+            headers = {} if tag is None else {"If-Match": tag}
+            for parent in (collection["id"], "unknown"):
+                case_path = BASE + f"/collections/{parent}/cases/unknown"
+                self.check(self.client.delete(case_path, headers=headers), 404, code="record_not_found")
+                self.check(self.client.put(case_path, json={}, headers=headers), 404, code="record_not_found")
+            self.check(self.client.post(BASE + "/collections/unknown/cases", json={}, headers=headers),
+                       404, code="record_not_found")
+        self.assertEqual(self.client.get(path).json["collection"], collection)
+
+    def test_collection_deletion_removes_every_case_and_releases_names(self):
+        collection = self.collection()
+        for name in ("one", "two", "three"):
+            collection = self.add_case(collection, name)
+        path = BASE + "/collections/" + collection["id"]
+        self.check(self.client.delete(path, headers={"If-Match": '"4"'}), 204)
+        self.check(self.client.get(path), 404, code="record_not_found")
+        for test_case in collection["cases"]:
+            case_path = path + "/cases/" + test_case["id"]
+            self.check(self.client.delete(case_path, headers={"If-Match": '"4"'}), 404, code="record_not_found")
+        self.assertEqual(self.client.get(BASE + "/collections").json, {"items": [], "next_cursor": None})
+        replacement = self.collection()
+        self.assertNotEqual(replacement["id"], collection["id"])
+        self.assertEqual(replacement["cases"], [])
+        self.add_case(replacement, "one")
+
+    def test_concurrent_case_updates_exactly_one_succeeds(self):
+        collection = self.add_case(self.collection())
+        path = BASE + f'/collections/{collection["id"]}'
+        case_id = collection["cases"][0]["id"]
+        barrier = Barrier(2)
+
+        def update(name):
+            client = self.app.test_client()
+            barrier.wait(timeout=5)
+            return client.put(path + "/cases/" + case_id, headers={"If-Match": '"2"'},
+                              json={"name": name, "source": name, "expected": {"kind": "value", "value": name}})
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            responses = list(pool.map(update, ("writer-a", "writer-b")))
+        self.assertEqual(sorted(response.status_code for response in responses), [200, 409])
+        winner = next(response for response in responses if response.status_code == 200)
+        loser = next(response for response in responses if response.status_code == 409)
+        saved = self.check(self.client.get(path), 200)["collection"]
+        self.assertEqual(winner.json["collection"], saved)
+        self.assertEqual(saved["revision"], 3)
+        self.assertEqual(saved["cases"][0]["id"], case_id)
+        self.assertEqual(len(saved["cases"]), 1)
+        self.check(loser, 409, code="revision_conflict")
+        self.assertEqual(loser.json["error"]["current_revision"], 3)
+
+    def test_new_service_has_no_records_or_old_cursors(self):
+        program = self.program("one")
+        self.program("two")
+        collection = self.add_case(self.collection())
+        cursor = self.client.get(BASE + "/programs?limit=1").json["next_cursor"]
+        fresh = create_app().test_client()
+        for kind, record in (("programs", program), ("collections", collection)):
+            self.assertEqual(self.check(fresh.get(BASE + "/" + kind), 200), {"items": [], "next_cursor": None})
+            self.check(fresh.get(BASE + f'/{kind}/{record["id"]}'), 404, code="record_not_found")
+        self.check(fresh.get(BASE + "/programs?cursor=" + cursor), 400, code="invalid_request")
+        # Starting another service does not affect a still-running one.
+        self.assertEqual(self.client.get(BASE + "/collections/" + collection["id"]).json["collection"], collection)
+
+    def test_published_schema_and_documented_json_examples(self):
+        Draft202012Validator.check_schema(SCHEMA)
+        validator = Draft202012Validator(SCHEMA, format_checker=FormatChecker())
+        document = Path(__file__).parents[1].joinpath("API.md").read_text(encoding="utf-8")
+        examples = re.findall(r"```json\s*\n(.*?)\n```", document, re.DOTALL)
+        self.assertGreater(len(examples), 0)
+        for index, example in enumerate(examples):
+            with self.subTest(example=index + 1):
+                body = json.loads(example)
+                if "kind" in body:
+                    Draft202012Validator({"$defs": SCHEMA["$defs"], "$ref": "#/$defs/Expected"}).validate(body)
+                else:
+                    validator.validate(body)
+
+    def test_malformed_json_and_media_types_on_every_write_route(self):
+        program = self.program()
+        collection = self.add_case(self.collection())
+        program_path = BASE + "/programs/" + program["id"]
+        collection_path = BASE + "/collections/" + collection["id"]
+        for method, path in (
+            ("POST", BASE + "/programs"), ("PUT", program_path),
+            ("POST", BASE + "/collections"), ("PUT", collection_path),
+            ("POST", collection_path + "/cases"),
+            ("PUT", collection_path + "/cases/" + collection["cases"][0]["id"]),
+        ):
+            for raw, media, status, code in (
+                (b"{", "application/json", 400, "invalid_request"),
+                (b"{}", "text/plain", 415, "unsupported_media_type"),
+                (b"{}", None, 415, "unsupported_media_type"),
+            ):
+                with self.subTest(method=method, path=path, media=media):
+                    self.check(self.client.open(path, method=method, data=raw, content_type=media,
+                                                headers={"If-Match": '"2"'}), status, code=code)
+        self.assertEqual(self.client.get(program_path).json["program"], program)
+        self.assertEqual(self.client.get(collection_path).json["collection"], collection)
 
 
 if __name__ == "__main__":

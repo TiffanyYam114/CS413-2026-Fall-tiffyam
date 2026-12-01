@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 from threading import Thread
 import unittest
@@ -77,6 +78,31 @@ class StudioTests(unittest.TestCase):
 
 
 class StudioProxyTests(unittest.TestCase):
+    def test_submission_runs_without_sibling_assignment_files(self):
+        source = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory(prefix="lambda-studio-submission-") as directory:
+            shutil.copytree(source, Path(directory) / "MySolution",
+                            ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".venv", ".git"))
+            script = """
+from pathlib import Path
+from MySolution.app import create_app as execution_app
+from MySolution.database_app import create_app as database_app
+from MySolution.studio_server import create_app as studio_app
+from MySolution.lambda_service import lambda3
+assert Path(lambda3.__file__).resolve().parent == Path('MySolution/LAMBDA3').resolve()
+reply = execution_app().test_client().post('/rpc', json={
+    'jsonrpc': '2.0', 'id': 1, 'method': 'lambda.typecheck', 'params': {'source': '40 + 2'}
+})
+assert reply.status_code == 200 and reply.json['result']['type'] == 'sint', reply.json
+assert database_app().test_client().get('/api/v1/health').json['status'] == 'ok'
+assert studio_app().test_client().get('/').status_code == 200
+print('Submission works without sibling assignment files.')
+"""
+            result = subprocess.run([sys.executable, "-B", "-"], input=script, cwd=directory,
+                                    env={**os.environ, "PYTHONPATH": "", "PYTHONDONTWRITEBYTECODE": "1"},
+                                    capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_unavailable_services_give_useful_errors(self):
         # Reserve a local port without listening: connections are refused.
         import socket

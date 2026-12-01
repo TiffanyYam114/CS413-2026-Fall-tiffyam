@@ -24,3 +24,11 @@ Implement task 3.
 ### Output Review:
 Codex added a local browser studio, a REST storage adapter, an execution client, and separate editor state. A small studio server forwards requests to the existing database and LAMBDA3 services. Codex used the Sites skill
 in local-only mode. A headless browser check verified program save/reload, stale-save conflicts, case editing, and displayed test results. Codex also added `test_studio.py`, which checks that the browser, database, and LAMBDA3 service work together. Running the file with `python -B -m unittest MySolution.tests.test_studio -v` passes all tests.
+
+## Prompt 4
+
+### Prompt:
+Implement task 4: test and document. Make sure all required tests are included.
+
+### Output Review:
+I reviewed the test files to make sure all nine required tests were included. Running all tests with `python -B -m unittest discover -s MySolution/tests -t . -v` passes all tests. `TESTING.md` maps all nine assignment requirements to test names and records the final observed results. 
