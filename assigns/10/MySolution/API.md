@@ -2,10 +2,13 @@
 
 ## Purpose and scope
 
-This is the Assignment 10, Task 1 contract for REST API version 1.0. It extends
-the student's Assignment 09 contract. It describes what the next implementation
-tasks must build. It does not claim that authentication, storage, recovery, or
-their tests have already been implemented.
+This is the Assignment 10 contract for REST API version 1.0. It extends the
+student's Assignment 09 contract. Tasks 1 and 2 now provide the contract and
+password-authenticated backend. The backend includes SQLite accounts and an
+owner-scoped library adapter so all library routes can enforce access checks.
+Backup/recovery tooling, the studio account screens, and the real LAMBDA3
+integration are still work for Tasks 3 and 4. See [README.md](README.md) for
+startup instructions and [TESTING.md](TESTING.md) for checks that were run.
 
 The application lets users register, sign in, and save private programs and
 test collections. Accounts and saved records must survive service restarts.
@@ -114,7 +117,8 @@ encoded verifier with its algorithm and work parameters. Rehash after successful
 login when stored parameters need an upgrade. Never store plaintext or reversible
 passwords, or use SHA-256 alone for passwords. Benchmark the selected parameters
 on the target machine and record the measured cost when implementation is done;
-no benchmark has been run as part of this contract task.
+the initial benchmark measured 17.05 ms for hashing and 17.36 ms for verification
+(median of 10 samples on this Windows machine). See README.md for details.
 
 ## Sessions and cookies
 
@@ -261,6 +265,11 @@ counter. Account failures never create a hard login lockout; an attacker cannot
 keep a victim account locked by repeatedly failing from another network.
 Counters are bounded, expire, and reset at restart. These are local classroom
 controls, not protection against distributed attacks or restart-based evasion.
+The process also caps active sessions and anonymous CSRF contexts at 10,000
+each, and each throttle map at 10,000 keys. Creating new entries at those bounds
+returns temporary `429` responses; expired entries are removed first. CSRF
+bootstrap can therefore also return `429`. These are global process memory
+bounds; library record and snapshot limits remain per account.
 
 All REST errors use the shared JSON envelope. Never return stack traces, database
 paths, password verifiers, session records, raw cookies, or CSRF secrets in errors.
@@ -293,11 +302,10 @@ survive restart; sessions, CSRF contexts, rate counters, and cursors are cleared
 No restore may revive a login session. Restricted backup access is required
 because backups contain account names and password verifiers. Backups must not
 contain deployment keys, environment files, or raw session IDs. Recovery tooling
-and exact commands belong to Task 3 and the later README; they are not implemented
-by this contract task.
+and exact commands belong to Task 3; they are not yet implemented.
 
-The following are configuration names reserved for the implementation. They are
-documented defaults, not environment variables that already work:
+The backend reads the following environment variables. Relative database paths
+are resolved from `MySolution/`. `BACKUP_DIR` is reserved for Task 3:
 
 | Setting | Default or rule |
 | --- | --- |

@@ -2,7 +2,7 @@ openapi: "3.1.0"
 info:
   title: "LAMBDA-studio password-authenticated library API"
   version: "1.0.0"
-  description: "Assignment 10 Task 1 contract, not a claim of completed implementation. API.md defines validation order, password/session settings, CSRF flow, ownership, transaction rules, and complete HTTP examples. All REST responses use Cache-Control: no-store. All REST errors use ErrorResponse. HTML pages and assets are public and outside this JSON contract."
+  description: "Assignment 10 API contract. Task 2 implements the authentication and owner-scoped library backend. Backup/recovery tooling and studio/RPC integration are still pending. API.md defines validation order, password/session settings, CSRF flow, ownership, transaction rules, and complete HTTP examples. All REST responses use Cache-Control: no-store. All REST errors use ErrorResponse. HTML pages and assets are public and outside this JSON contract."
 servers:
   -
     url: "http://127.0.0.1:8001"
@@ -72,6 +72,8 @@ paths:
           "$ref": "#/components/responses/Error400"
         "403":
           "$ref": "#/components/responses/Error403"
+        "429":
+          "$ref": "#/components/responses/Error429"
         "405":
           "$ref": "#/components/responses/Error405"
         "500":
@@ -1524,7 +1526,11 @@ components:
         csrf_token:
           "$ref": "#/components/schemas/CsrfToken"
         expires_in:
-          const: 900
+          type: "integer"
+          minimum: 1
+          maximum: 604800
+          default: 900
+          description: "Configured CSRF lifetime in seconds. The session may expire sooner."
     Credentials:
       type: "object"
       additionalProperties: false
@@ -1582,7 +1588,11 @@ components:
         csrf_token:
           "$ref": "#/components/schemas/CsrfToken"
         expires_in:
-          const: 900
+          type: "integer"
+          minimum: 1
+          maximum: 604800
+          default: 900
+          description: "Configured CSRF lifetime in seconds. The session may expire sooner."
     RegistrationResponse:
       type: "object"
       additionalProperties: false

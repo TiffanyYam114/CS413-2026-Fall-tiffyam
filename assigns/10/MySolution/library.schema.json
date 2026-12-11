@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Library input validation reused from Assign09",
+  "$defs": {
+    "NameInput": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "\\S",
+      "description": "Trim leading and trailing whitespace before storing. Reject blank names."
+    },
+    "Source": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 65536,
+      "description": "Also limited to 65,536 UTF-8 bytes by the service. Stored exactly as sent."
+    },
+    "Description": {
+      "type": "string",
+      "maxLength": 2000,
+      "default": ""
+    },
+    "Expected": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "value"
+          ],
+          "properties": {
+            "kind": {
+              "const": "value"
+            },
+            "value": {
+              "type": "string",
+              "maxLength": 65536
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "category"
+          ],
+          "properties": {
+            "kind": {
+              "const": "error"
+            },
+            "category": {
+              "enum": [
+                "syntax",
+                "type"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "ProgramInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "source"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/NameInput"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "description": {
+          "$ref": "#/$defs/Description"
+        }
+      }
+    },
+    "CollectionInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/NameInput"
+        },
+        "description": {
+          "$ref": "#/$defs/Description"
+        }
+      }
+    },
+    "CaseInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "source",
+        "expected"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/NameInput"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "expected": {
+          "$ref": "#/$defs/Expected"
+        },
+        "description": {
+          "$ref": "#/$defs/Description"
+        }
+      }
+    }
+  }
+}
