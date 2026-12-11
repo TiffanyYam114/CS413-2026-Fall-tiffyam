@@ -1,0 +1,1620 @@
+openapi: "3.1.0"
+info:
+  title: "LAMBDA-studio password-authenticated library API"
+  version: "1.0.0"
+  description: "Assignment 10 Task 1 contract, not a claim of completed implementation. API.md defines validation order, password/session settings, CSRF flow, ownership, transaction rules, and complete HTTP examples. All REST responses use Cache-Control: no-store. All REST errors use ErrorResponse. HTML pages and assets are public and outside this JSON contract."
+servers:
+  -
+    url: "http://127.0.0.1:8001"
+    description: "Loopback development; studio, REST, and forwarded RPC share one origin."
+externalDocs:
+  description: "Plain-language API contract and examples"
+  url: "./API.md"
+security:
+  -
+    SessionCookie: []
+x-library-limits:
+  requestBodyBytes: 262144
+  sourceUtf8Bytes: 65536
+  liveRecordsPerAccount: 1000
+  casesPerCollection: 100
+  retainedSnapshotsPerAccount: 100
+  snapshotLifetime: "Until process restart"
+x-session-policy:
+  idleSeconds: 1800
+  absoluteSeconds: 43200
+  restart: "All sessions and CSRF contexts are invalidated; accounts and library data survive."
+  identifierEntropyBits: 256
+  storage: "Process-local; SHA-256 verifier only, never the raw session ID."
+  cookieHttps: "__Host-lambda_session"
+  cookieLoopbackHttp: "lambda_session"
+paths:
+  "/api/v1/health":
+    get:
+      operationId: "health"
+      summary: "Public health check; no database paths or secrets."
+      security: []
+      responses:
+        "200":
+          description: "Success"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/HealthResponse"
+              example:
+                status: "ok"
+                version: "1.0"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "405":
+          "$ref": "#/components/responses/Error405"
+        "500":
+          "$ref": "#/components/responses/Error500"
+  "/api/v1/auth/csrf":
+    get:
+      operationId: "bootstrapCsrf"
+      summary: "Check request origin, then create or refresh an anonymous CSRF context, or refresh the token for a valid session. Never authenticate or change library data."
+      security: []
+      responses:
+        "200":
+          description: "Success"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/CsrfResponse"
+              example:
+                csrf_token: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                expires_in: 900
+          headers:
+            Set-Cookie:
+              "$ref": "#/components/headers/Set-Cookie"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "405":
+          "$ref": "#/components/responses/Error405"
+        "500":
+          "$ref": "#/components/responses/Error500"
+      parameters:
+        -
+          name: "Origin"
+          in: "header"
+          required: false
+          description: "Must equal the configured application origin exactly, including scheme and port. Missing or null is rejected. For same-origin browser GET bootstrap without Origin, require an exact-origin Referer and Sec-Fetch-Site: same-origin. See API.md."
+          schema:
+            type: "string"
+          example: "http://127.0.0.1:8001"
+  "/api/v1/auth/register":
+    post:
+      operationId: "register"
+      summary: "Create an account if possible. New and already-used valid usernames get the same 200 response. Does not sign in."
+      security: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/Origin"
+        -
+          "$ref": "#/components/parameters/Csrf"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/Credentials"
+            example:
+              username: "Alice"
+              password: "<password-placeholder>"
+      responses:
+        "200":
+          description: "Success"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/RegistrationResponse"
+              example:
+                message: "If this username can be registered, the account is ready. Try signing in or choose another username."
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "405":
+          "$ref": "#/components/responses/Error405"
+        "413":
+          "$ref": "#/components/responses/Error413"
+        "415":
+          "$ref": "#/components/responses/Error415"
+        "429":
+          "$ref": "#/components/responses/Error429"
+        "500":
+          "$ref": "#/components/responses/Error500"
+      description: "Send the session cookie automatically on library routes. Send exact Origin and the current bare X-CSRF-Token on every unsafe REST request. See API.md for a complete HTTP exchange."
+  "/api/v1/auth/login":
+    post:
+      operationId: "login"
+      summary: "Verify password; replace any current session, invalidate the old CSRF context, and return a fresh session-bound CSRF token."
+      security: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/Origin"
+        -
+          "$ref": "#/components/parameters/Csrf"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/LoginInput"
+            example:
+              username: "alice"
+              password: "<password-placeholder>"
+      responses:
+        "200":
+          description: "Success"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/LoginResponse"
+              example:
+                account:
+                  id: "userA"
+                  username: "alice"
+                csrf_token: "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+                expires_in: 900
+          headers:
+            Set-Cookie:
+              "$ref": "#/components/headers/Set-Cookie"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "405":
+          "$ref": "#/components/responses/Error405"
+        "413":
+          "$ref": "#/components/responses/Error413"
+        "415":
+          "$ref": "#/components/responses/Error415"
+        "429":
+          "$ref": "#/components/responses/Error429"
+        "500":
+          "$ref": "#/components/responses/Error500"
+      description: "Send the session cookie automatically on library routes. Send exact Origin and the current bare X-CSRF-Token on every unsafe REST request. See API.md for a complete HTTP exchange."
+  "/api/v1/auth/logout":
+    post:
+      operationId: "logout"
+      summary: "Revoke current session and clear cookies. No request body."
+      security:
+        -
+          SessionCookie: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/Origin"
+        -
+          "$ref": "#/components/parameters/Csrf"
+      responses:
+        "204":
+          description: "Success; empty body."
+          headers:
+            Set-Cookie:
+              "$ref": "#/components/headers/Set-Cookie"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "405":
+          "$ref": "#/components/responses/Error405"
+        "413":
+          "$ref": "#/components/responses/Error413"
+        "500":
+          "$ref": "#/components/responses/Error500"
+  "/api/v1/auth/me":
+    get:
+      operationId: "currentUser"
+      summary: "Return account ID and username only. No CSRF token or session data."
+      security:
+        -
+          SessionCookie: []
+      responses:
+        "200":
+          description: "Success"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AccountResponse"
+              example:
+                account:
+                  id: "userA"
+                  username: "alice"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "405":
+          "$ref": "#/components/responses/Error405"
+        "500":
+          "$ref": "#/components/responses/Error500"
+  "/api/v1/auth/password":
+    put:
+      operationId: "changePassword"
+      summary: "Verify current password, commit new verifier, revoke all old sessions, then retain a rotated current session with a fresh CSRF token."
+      security:
+        -
+          SessionCookie: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/Origin"
+        -
+          "$ref": "#/components/parameters/Csrf"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/PasswordInput"
+            example:
+              current_password: "<current-password-placeholder>"
+              new_password: "<new-password-placeholder>"
+      responses:
+        "200":
+          description: "Success"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/LoginResponse"
+              example:
+                account:
+                  id: "userA"
+                  username: "alice"
+                csrf_token: "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+                expires_in: 900
+          headers:
+            Set-Cookie:
+              "$ref": "#/components/headers/Set-Cookie"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "405":
+          "$ref": "#/components/responses/Error405"
+        "413":
+          "$ref": "#/components/responses/Error413"
+        "415":
+          "$ref": "#/components/responses/Error415"
+        "429":
+          "$ref": "#/components/responses/Error429"
+        "500":
+          "$ref": "#/components/responses/Error500"
+      description: "Send the session cookie automatically on library routes. Send exact Origin and the current bare X-CSRF-Token on every unsafe REST request. See API.md for a complete HTTP exchange."
+  "/api/v1/programs":
+    get:
+      operationId: "listPrograms"
+      summary: "List only the signed-in account's records using stable snapshot pages."
+      security:
+        -
+          SessionCookie: []
+      responses:
+        "200":
+          description: "Success"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ProgramListResponse"
+              example:
+                items:
+                  -
+                    id: "progA"
+                    name: "Answer"
+                    source: "40 + 2"
+                    description: ""
+                    created_at: "2026-12-11T20:00:00Z"
+                    updated_at: "2026-12-11T20:00:00Z"
+                    revision: 1
+                next_cursor: null
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "405":
+          "$ref": "#/components/responses/Error405"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "500":
+          "$ref": "#/components/responses/Error500"
+      parameters:
+        -
+          "$ref": "#/components/parameters/Limit"
+        -
+          "$ref": "#/components/parameters/Cursor"
+    post:
+      operationId: "createProgram"
+      summary: "Create an owned program; commit before returning success."
+      security:
+        -
+          SessionCookie: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/Origin"
+        -
+          "$ref": "#/components/parameters/Csrf"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/ProgramInput"
+            example:
+              name: "Answer"
+              source: "40 + 2"
+      responses:
+        "201":
+          description: "Success"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ProgramResponse"
+              example:
+                program:
+                  id: "progA"
+                  name: "Answer"
+                  source: "40 + 2"
+                  description: ""
+                  created_at: "2026-12-11T20:00:00Z"
+                  updated_at: "2026-12-11T20:00:00Z"
+                  revision: 1
+          headers:
+            ETag:
+              "$ref": "#/components/headers/ETag"
+            Location:
+              "$ref": "#/components/headers/Location"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "405":
+          "$ref": "#/components/responses/Error405"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "413":
+          "$ref": "#/components/responses/Error413"
+        "415":
+          "$ref": "#/components/responses/Error415"
+        "500":
+          "$ref": "#/components/responses/Error500"
+      description: "Send the session cookie automatically on library routes. Send exact Origin and the current bare X-CSRF-Token on every unsafe REST request. See API.md for a complete HTTP exchange."
+  "/api/v1/programs/{id}":
+    parameters:
+      -
+        "$ref": "#/components/parameters/Id"
+    get:
+      operationId: "getProgram"
+      summary: "Read an owned record; another account's ID returns 404."
+      security:
+        -
+          SessionCookie: []
+      responses:
+        "200":
+          description: "Success"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ProgramResponse"
+              example:
+                program:
+                  id: "progA"
+                  name: "Answer"
+                  source: "40 + 2"
+                  description: ""
+                  created_at: "2026-12-11T20:00:00Z"
+                  updated_at: "2026-12-11T20:00:00Z"
+                  revision: 1
+          headers:
+            ETag:
+              "$ref": "#/components/headers/ETag"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "405":
+          "$ref": "#/components/responses/Error405"
+        "500":
+          "$ref": "#/components/responses/Error500"
+    put:
+      operationId: "updateProgram"
+      summary: "Replace writable fields atomically. Collection cases stay unchanged."
+      security:
+        -
+          SessionCookie: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/Origin"
+        -
+          "$ref": "#/components/parameters/Csrf"
+        -
+          "$ref": "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/ProgramInput"
+            example:
+              name: "Answer"
+              source: "40 + 2"
+      responses:
+        "200":
+          description: "Success"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/ProgramResponse"
+              example:
+                program:
+                  id: "progA"
+                  name: "Answer"
+                  source: "40 + 2"
+                  description: ""
+                  created_at: "2026-12-11T20:00:00Z"
+                  updated_at: "2026-12-11T20:01:00Z"
+                  revision: 2
+          headers:
+            ETag:
+              "$ref": "#/components/headers/ETag"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "405":
+          "$ref": "#/components/responses/Error405"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "413":
+          "$ref": "#/components/responses/Error413"
+        "415":
+          "$ref": "#/components/responses/Error415"
+        "428":
+          "$ref": "#/components/responses/Error428"
+        "500":
+          "$ref": "#/components/responses/Error500"
+      description: "Send the session cookie automatically on library routes. Send exact Origin and the current bare X-CSRF-Token on every unsafe REST request. See API.md for a complete HTTP exchange."
+    delete:
+      operationId: "deleteProgram"
+      summary: "Delete owned record atomically; collection deletion also removes its cases."
+      security:
+        -
+          SessionCookie: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/Origin"
+        -
+          "$ref": "#/components/parameters/Csrf"
+        -
+          "$ref": "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: "Success; empty body."
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "405":
+          "$ref": "#/components/responses/Error405"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "413":
+          "$ref": "#/components/responses/Error413"
+        "428":
+          "$ref": "#/components/responses/Error428"
+        "500":
+          "$ref": "#/components/responses/Error500"
+  "/api/v1/collections":
+    get:
+      operationId: "listCollections"
+      summary: "List only the signed-in account's records using stable snapshot pages."
+      security:
+        -
+          SessionCookie: []
+      responses:
+        "200":
+          description: "Success"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/CollectionListResponse"
+              example:
+                items:
+                  -
+                    id: "colA"
+                    name: "Examples"
+                    description: ""
+                    created_at: "2026-12-11T20:00:00Z"
+                    updated_at: "2026-12-11T20:00:00Z"
+                    revision: 1
+                    cases: []
+                next_cursor: null
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "405":
+          "$ref": "#/components/responses/Error405"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "500":
+          "$ref": "#/components/responses/Error500"
+      parameters:
+        -
+          "$ref": "#/components/parameters/Limit"
+        -
+          "$ref": "#/components/parameters/Cursor"
+    post:
+      operationId: "createCollection"
+      summary: "Create an owned collection; commit before returning success."
+      security:
+        -
+          SessionCookie: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/Origin"
+        -
+          "$ref": "#/components/parameters/Csrf"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/CollectionInput"
+            example:
+              name: "Examples"
+      responses:
+        "201":
+          description: "Success"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/CollectionResponse"
+              example:
+                collection:
+                  id: "colA"
+                  name: "Examples"
+                  description: ""
+                  created_at: "2026-12-11T20:00:00Z"
+                  updated_at: "2026-12-11T20:00:00Z"
+                  revision: 1
+                  cases: []
+          headers:
+            ETag:
+              "$ref": "#/components/headers/ETag"
+            Location:
+              "$ref": "#/components/headers/Location"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "405":
+          "$ref": "#/components/responses/Error405"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "413":
+          "$ref": "#/components/responses/Error413"
+        "415":
+          "$ref": "#/components/responses/Error415"
+        "500":
+          "$ref": "#/components/responses/Error500"
+      description: "Send the session cookie automatically on library routes. Send exact Origin and the current bare X-CSRF-Token on every unsafe REST request. See API.md for a complete HTTP exchange."
+  "/api/v1/collections/{id}":
+    parameters:
+      -
+        "$ref": "#/components/parameters/Id"
+    get:
+      operationId: "getCollection"
+      summary: "Read an owned record; another account's ID returns 404."
+      security:
+        -
+          SessionCookie: []
+      responses:
+        "200":
+          description: "Success"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/CollectionResponse"
+              example:
+                collection:
+                  id: "colA"
+                  name: "Examples"
+                  description: ""
+                  created_at: "2026-12-11T20:00:00Z"
+                  updated_at: "2026-12-11T20:00:00Z"
+                  revision: 1
+                  cases: []
+          headers:
+            ETag:
+              "$ref": "#/components/headers/ETag"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "405":
+          "$ref": "#/components/responses/Error405"
+        "500":
+          "$ref": "#/components/responses/Error500"
+    put:
+      operationId: "updateCollection"
+      summary: "Replace writable fields atomically. Collection cases stay unchanged."
+      security:
+        -
+          SessionCookie: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/Origin"
+        -
+          "$ref": "#/components/parameters/Csrf"
+        -
+          "$ref": "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/CollectionInput"
+            example:
+              name: "Examples"
+      responses:
+        "200":
+          description: "Success"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/CollectionResponse"
+              example:
+                collection:
+                  id: "colA"
+                  name: "Examples"
+                  description: ""
+                  created_at: "2026-12-11T20:00:00Z"
+                  updated_at: "2026-12-11T20:01:00Z"
+                  revision: 2
+                  cases: []
+          headers:
+            ETag:
+              "$ref": "#/components/headers/ETag"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "405":
+          "$ref": "#/components/responses/Error405"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "413":
+          "$ref": "#/components/responses/Error413"
+        "415":
+          "$ref": "#/components/responses/Error415"
+        "428":
+          "$ref": "#/components/responses/Error428"
+        "500":
+          "$ref": "#/components/responses/Error500"
+      description: "Send the session cookie automatically on library routes. Send exact Origin and the current bare X-CSRF-Token on every unsafe REST request. See API.md for a complete HTTP exchange."
+    delete:
+      operationId: "deleteCollection"
+      summary: "Delete owned record atomically; collection deletion also removes its cases."
+      security:
+        -
+          SessionCookie: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/Origin"
+        -
+          "$ref": "#/components/parameters/Csrf"
+        -
+          "$ref": "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: "Success; empty body."
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "405":
+          "$ref": "#/components/responses/Error405"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "413":
+          "$ref": "#/components/responses/Error413"
+        "428":
+          "$ref": "#/components/responses/Error428"
+        "500":
+          "$ref": "#/components/responses/Error500"
+  "/api/v1/collections/{id}/cases":
+    parameters:
+      -
+        "$ref": "#/components/parameters/Id"
+    post:
+      operationId: "addCase"
+      summary: "Append an independent source snapshot and increment the parent revision once."
+      security:
+        -
+          SessionCookie: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/Origin"
+        -
+          "$ref": "#/components/parameters/Csrf"
+        -
+          "$ref": "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/CaseInput"
+            example:
+              name: "Answer case"
+              source: "40 + 2"
+              expected:
+                kind: "value"
+                value: "42"
+              description: ""
+      responses:
+        "201":
+          description: "Success"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/CollectionResponse"
+              example:
+                collection:
+                  id: "colA"
+                  name: "Examples"
+                  description: ""
+                  created_at: "2026-12-11T20:00:00Z"
+                  updated_at: "2026-12-11T20:00:00Z"
+                  revision: 2
+                  cases:
+                    -
+                      id: "caseA"
+                      name: "Answer case"
+                      source: "40 + 2"
+                      expected:
+                        kind: "value"
+                        value: "42"
+                      description: ""
+          headers:
+            ETag:
+              "$ref": "#/components/headers/ETag"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "405":
+          "$ref": "#/components/responses/Error405"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "413":
+          "$ref": "#/components/responses/Error413"
+        "415":
+          "$ref": "#/components/responses/Error415"
+        "428":
+          "$ref": "#/components/responses/Error428"
+        "500":
+          "$ref": "#/components/responses/Error500"
+      description: "Send the session cookie automatically on library routes. Send exact Origin and the current bare X-CSRF-Token on every unsafe REST request. See API.md for a complete HTTP exchange."
+  "/api/v1/collections/{id}/cases/{case_id}":
+    parameters:
+      -
+        "$ref": "#/components/parameters/Id"
+      -
+        "$ref": "#/components/parameters/CaseId"
+    put:
+      operationId: "updateCase"
+      summary: "Replace case fields in place, keeping its ID and position."
+      security:
+        -
+          SessionCookie: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/Origin"
+        -
+          "$ref": "#/components/parameters/Csrf"
+        -
+          "$ref": "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/CaseInput"
+            example:
+              name: "Answer case"
+              source: "40 + 2"
+              expected:
+                kind: "value"
+                value: "42"
+              description: ""
+      responses:
+        "200":
+          description: "Success"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/CollectionResponse"
+              example:
+                collection:
+                  id: "colA"
+                  name: "Examples"
+                  description: ""
+                  created_at: "2026-12-11T20:00:00Z"
+                  updated_at: "2026-12-11T20:00:00Z"
+                  revision: 3
+                  cases:
+                    -
+                      id: "caseA"
+                      name: "Answer case"
+                      source: "40 + 2"
+                      expected:
+                        kind: "value"
+                        value: "42"
+                      description: ""
+          headers:
+            ETag:
+              "$ref": "#/components/headers/ETag"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "405":
+          "$ref": "#/components/responses/Error405"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "413":
+          "$ref": "#/components/responses/Error413"
+        "415":
+          "$ref": "#/components/responses/Error415"
+        "428":
+          "$ref": "#/components/responses/Error428"
+        "500":
+          "$ref": "#/components/responses/Error500"
+      description: "Send the session cookie automatically on library routes. Send exact Origin and the current bare X-CSRF-Token on every unsafe REST request. See API.md for a complete HTTP exchange."
+    delete:
+      operationId: "deleteCase"
+      summary: "Remove case, keep remaining order, and increment parent revision once."
+      security:
+        -
+          SessionCookie: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/Origin"
+        -
+          "$ref": "#/components/parameters/Csrf"
+        -
+          "$ref": "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: "Success"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/CollectionResponse"
+              example:
+                collection:
+                  id: "colA"
+                  name: "Examples"
+                  description: ""
+                  created_at: "2026-12-11T20:00:00Z"
+                  updated_at: "2026-12-11T20:00:00Z"
+                  revision: 3
+                  cases: []
+          headers:
+            ETag:
+              "$ref": "#/components/headers/ETag"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "405":
+          "$ref": "#/components/responses/Error405"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "413":
+          "$ref": "#/components/responses/Error413"
+        "428":
+          "$ref": "#/components/responses/Error428"
+        "500":
+          "$ref": "#/components/responses/Error500"
+  "/rpc":
+    post:
+      operationId: "lambdaRpc"
+      summary: "Public Assign07 LAMBDA3 JSON-RPC execution service."
+      description: "Send the session cookie automatically on library routes. Send exact Origin and the current bare X-CSRF-Token on every unsafe REST request. See API.md for a complete HTTP exchange."
+      externalDocs:
+        description: "Full RPC methods, errors, limits, and examples"
+        url: "./Assig07/RPC.md"
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "./Assig07/request.schema.json"
+            example:
+              jsonrpc: "2.0"
+              method: "lambda.interpret"
+              params:
+                source: "40 + 2"
+              id: 1
+      responses:
+        "200":
+          description: "RPC result or error, including errors for malformed JSON or envelopes."
+          content:
+            "application/json":
+              schema:
+                "$ref": "./Assig07/response.schema.json"
+              example:
+                jsonrpc: "2.0"
+                id: 1
+                result:
+                  type: "sint"
+                  value: "42"
+        "204":
+          description: "Valid notifications only; empty body."
+        "405":
+          description: "Only POST is supported. Transport error body is outside the RPC contract."
+        "415":
+          description: "Missing or unsupported JSON media type. No RPC method runs."
+components:
+  securitySchemes:
+    SessionCookie:
+      type: "apiKey"
+      in: "cookie"
+      name: "lambda_session"
+      description: "Local HTTP cookie. HTTPS uses __Host-lambda_session instead. Server resolves a cryptographically random opaque value to an account; this is not a bearer header or a client-supplied owner ID."
+  parameters:
+    Id:
+      name: "id"
+      in: "path"
+      required: true
+      schema:
+        "$ref": "#/components/schemas/Id"
+    CaseId:
+      name: "case_id"
+      in: "path"
+      required: true
+      schema:
+        "$ref": "#/components/schemas/Id"
+    IfMatch:
+      name: "If-Match"
+      in: "header"
+      required: true
+      description: "Exact current strong ETag. Case mutations use the parent collection tag."
+      schema:
+        type: "string"
+        pattern: "^\"[1-9][0-9]*\"$"
+    Limit:
+      name: "limit"
+      in: "query"
+      required: false
+      description: "Decimal digits only; no signs or fractions. Cannot change within a snapshot."
+      schema:
+        type: "integer"
+        minimum: 1
+        maximum: 100
+        default: 50
+    Cursor:
+      name: "cursor"
+      in: "query"
+      required: false
+      schema:
+        "$ref": "#/components/schemas/Cursor"
+      description: "Opaque token bound to account, list kind, page size, and captured data. Valid until process restart; cross-account replay returns 400 invalid_request."
+    Origin:
+      name: "Origin"
+      in: "header"
+      required: true
+      description: "Must equal the configured application origin exactly, including scheme and port. Missing or null is rejected. For same-origin browser GET bootstrap without Origin, require an exact-origin Referer and Sec-Fetch-Site: same-origin. See API.md."
+      schema:
+        type: "string"
+      example: "http://127.0.0.1:8001"
+    Csrf:
+      name: "X-CSRF-Token"
+      in: "header"
+      required: true
+      schema:
+        "$ref": "#/components/schemas/CsrfToken"
+      description: "One bare token from the JSON csrf_token field. No prefix, quotes, whitespace, or repeated header. Must match the current anonymous context or authenticated session."
+  headers:
+    ETag:
+      description: "Current strong revision tag; also returned on a stale revision conflict."
+      schema:
+        type: "string"
+        pattern: "^\"[1-9][0-9]*\"$"
+    Location:
+      description: "Relative path of the new program or collection."
+      schema:
+        type: "string"
+    Set-Cookie:
+      description: "Server-managed HttpOnly cookie(s); browser code must not read them. HTTPS: __Host-lambda_session; Secure; HttpOnly; SameSite=Lax; Path=/. Loopback HTTP only: lambda_session without Secure. Never set Domain. Anonymous CSRF bootstrap uses a separate HttpOnly context cookie with the same deployment rules. Logout expires both cookies."
+      schema:
+        type: "string"
+    Retry-After:
+      description: "Whole seconds until a throttled client may retry."
+      schema:
+        type: "string"
+        pattern: "^[0-9]+$"
+  responses:
+    Error400:
+      description: "Invalid JSON, fields, IDs, headers, or query. Password policy errors use password_rejected."
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/ErrorResponse"
+    Error401:
+      description: "Missing, malformed, expired, or revoked session: authentication_required. Login or current-password failure: invalid_credentials. No redirect."
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/ErrorResponse"
+          examples:
+            missing_or_expired_session:
+              value:
+                error:
+                  code: "authentication_required"
+                  message: "Sign in to continue."
+            wrong_password_or_unknown_username:
+              value:
+                error:
+                  code: "invalid_credentials"
+                  message: "Sign-in failed. Check your username and password."
+    Error403:
+      description: "Missing, invalid, expired, or old-context CSRF token, or an untrusted/missing Origin: csrf_failed."
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/ErrorResponse"
+          examples:
+            failed_csrf_or_origin:
+              value:
+                error:
+                  code: "csrf_failed"
+                  message: "Request verification failed. Refresh your sign-in context and try again."
+    Error404:
+      description: "Unknown route or record, including another account's record. Same record_not_found response."
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/ErrorResponse"
+          examples:
+            unknown_or_other_accounts_program:
+              value:
+                error:
+                  code: "record_not_found"
+                  message: "Program not found."
+    Error405:
+      description: "Method not supported. Allow lists supported methods."
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/ErrorResponse"
+      headers:
+        Allow:
+          schema:
+            type: "string"
+          description: "Supported methods."
+    Error409:
+      description: "Duplicate name, capacity limit, or stale revision. Only revision_conflict includes current_revision and ETag. ETag is present only for revision_conflict."
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/ErrorResponse"
+          examples:
+            stale_revision:
+              value:
+                error:
+                  code: "revision_conflict"
+                  message: "The program has changed. Reload it before saving."
+                  current_revision: 2
+      headers:
+        ETag:
+          "$ref": "#/components/headers/ETag"
+    Error413:
+      description: "Request body exceeds 262,144 bytes."
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/ErrorResponse"
+    Error415:
+      description: "Body media type is not application/json with UTF-8 encoding."
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/ErrorResponse"
+    Error428:
+      description: "An existing owned target requires If-Match."
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/ErrorResponse"
+    Error429:
+      description: "Temporary rate limit. Retry-After gives whole seconds to wait."
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/ErrorResponse"
+      headers:
+        Retry-After:
+          "$ref": "#/components/headers/Retry-After"
+    Error500:
+      description: "Unexpected failure or failed transaction. No success is reported for an uncommitted write."
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/ErrorResponse"
+  schemas:
+    Id:
+      type: "string"
+      minLength: 1
+      maxLength: 128
+      pattern: "^[A-Za-z0-9_-]+$"
+      description: "An opaque service-generated ID. Clients copy it without interpreting it."
+    NameInput:
+      type: "string"
+      minLength: 1
+      maxLength: 200
+      pattern: "\\S"
+      description: "Trim leading and trailing whitespace before storing. Reject blank names."
+    StoredName:
+      type: "string"
+      minLength: 1
+      maxLength: 200
+      pattern: "^\\S(?:[\\s\\S]*\\S)?$"
+    Source:
+      type: "string"
+      minLength: 1
+      maxLength: 65536
+      description: "Also limited to 65,536 UTF-8 bytes by the service. Stored exactly as sent."
+    Description:
+      type: "string"
+      maxLength: 2000
+      default: ""
+    Timestamp:
+      type: "string"
+      format: "date-time"
+      pattern: "Z$"
+      description: "UTC ISO 8601 timestamp ending in Z."
+    Revision:
+      type: "integer"
+      minimum: 1
+    Expected:
+      oneOf:
+        -
+          type: "object"
+          additionalProperties: false
+          required:
+            - "kind"
+            - "value"
+          properties:
+            kind:
+              const: "value"
+            value:
+              type: "string"
+              maxLength: 65536
+        -
+          type: "object"
+          additionalProperties: false
+          required:
+            - "kind"
+            - "category"
+          properties:
+            kind:
+              const: "error"
+            category:
+              enum:
+                - "syntax"
+                - "type"
+    ProgramInput:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "name"
+        - "source"
+      properties:
+        name:
+          "$ref": "#/components/schemas/NameInput"
+        source:
+          "$ref": "#/components/schemas/Source"
+        description:
+          "$ref": "#/components/schemas/Description"
+    CollectionInput:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "name"
+      properties:
+        name:
+          "$ref": "#/components/schemas/NameInput"
+        description:
+          "$ref": "#/components/schemas/Description"
+    CaseInput:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "name"
+        - "source"
+        - "expected"
+      properties:
+        name:
+          "$ref": "#/components/schemas/NameInput"
+        source:
+          "$ref": "#/components/schemas/Source"
+        expected:
+          "$ref": "#/components/schemas/Expected"
+        description:
+          "$ref": "#/components/schemas/Description"
+    Program:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "id"
+        - "name"
+        - "source"
+        - "description"
+        - "created_at"
+        - "updated_at"
+        - "revision"
+      properties:
+        id:
+          "$ref": "#/components/schemas/Id"
+        name:
+          "$ref": "#/components/schemas/StoredName"
+        source:
+          "$ref": "#/components/schemas/Source"
+        description:
+          "$ref": "#/components/schemas/Description"
+        created_at:
+          "$ref": "#/components/schemas/Timestamp"
+        updated_at:
+          "$ref": "#/components/schemas/Timestamp"
+        revision:
+          "$ref": "#/components/schemas/Revision"
+    Case:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "id"
+        - "name"
+        - "source"
+        - "expected"
+        - "description"
+      properties:
+        id:
+          "$ref": "#/components/schemas/Id"
+        name:
+          "$ref": "#/components/schemas/StoredName"
+        source:
+          "$ref": "#/components/schemas/Source"
+        expected:
+          "$ref": "#/components/schemas/Expected"
+        description:
+          "$ref": "#/components/schemas/Description"
+    Collection:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "id"
+        - "name"
+        - "description"
+        - "created_at"
+        - "updated_at"
+        - "revision"
+        - "cases"
+      properties:
+        id:
+          "$ref": "#/components/schemas/Id"
+        name:
+          "$ref": "#/components/schemas/StoredName"
+        description:
+          "$ref": "#/components/schemas/Description"
+        created_at:
+          "$ref": "#/components/schemas/Timestamp"
+        updated_at:
+          "$ref": "#/components/schemas/Timestamp"
+        revision:
+          "$ref": "#/components/schemas/Revision"
+        cases:
+          type: "array"
+          maxItems: 100
+          items:
+            "$ref": "#/components/schemas/Case"
+    HealthResponse:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "status"
+        - "version"
+      properties:
+        status:
+          const: "ok"
+        version:
+          const: "1.0"
+    ProgramResponse:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "program"
+      properties:
+        program:
+          "$ref": "#/components/schemas/Program"
+    CollectionResponse:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "collection"
+      properties:
+        collection:
+          "$ref": "#/components/schemas/Collection"
+    Cursor:
+      type: "string"
+      minLength: 1
+      maxLength: 128
+      pattern: "^[A-Za-z0-9_-]+$"
+    ProgramListResponse:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "items"
+        - "next_cursor"
+      properties:
+        items:
+          type: "array"
+          maxItems: 100
+          items:
+            "$ref": "#/components/schemas/Program"
+        next_cursor:
+          oneOf:
+            -
+              "$ref": "#/components/schemas/Cursor"
+            -
+              type: "null"
+    CollectionListResponse:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "items"
+        - "next_cursor"
+      properties:
+        items:
+          type: "array"
+          maxItems: 100
+          items:
+            "$ref": "#/components/schemas/Collection"
+        next_cursor:
+          oneOf:
+            -
+              "$ref": "#/components/schemas/Cursor"
+            -
+              type: "null"
+    ErrorResponse:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "error"
+      properties:
+        error:
+          type: "object"
+          additionalProperties: false
+          required:
+            - "code"
+            - "message"
+          properties:
+            code:
+              enum:
+                - "invalid_request"
+                - "record_not_found"
+                - "duplicate_name"
+                - "revision_conflict"
+                - "capacity_limit"
+                - "internal_error"
+                - "method_not_allowed"
+                - "request_too_large"
+                - "unsupported_media_type"
+                - "precondition_required"
+                - "authentication_required"
+                - "invalid_credentials"
+                - "csrf_failed"
+                - "rate_limited"
+                - "password_rejected"
+            message:
+              type: "string"
+              minLength: 1
+            current_revision:
+              "$ref": "#/components/schemas/Revision"
+          if:
+            properties:
+              code:
+                const: "revision_conflict"
+            required:
+              - "code"
+          then:
+            required:
+              - "current_revision"
+          else:
+            not:
+              required:
+                - "current_revision"
+    Username:
+      type: "string"
+      minLength: 3
+      maxLength: 32
+      pattern: "^[A-Za-z0-9][A-Za-z0-9_-]{2,31}$"
+      description: "Validate after trimming surrounding whitespace. Compare and store lowercase ASCII. Raw input is limited to 256 code points."
+    Password:
+      type: "string"
+      minLength: 15
+      maxLength: 256
+      writeOnly: true
+      description: "Apply NFC before checking the 15-256 code point length and blocklist. Also reject raw input over 256 code points before hashing. Spaces, Unicode, autofill, and paste are allowed. No composition rules."
+    LoginPassword:
+      type: "string"
+      minLength: 1
+      maxLength: 256
+      writeOnly: true
+      description: "Normalize NFC before verification. Wrong, empty, or oversized credentials fail generically; never hash oversized input."
+    Account:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "id"
+        - "username"
+      properties:
+        id:
+          "$ref": "#/components/schemas/Id"
+        username:
+          "$ref": "#/components/schemas/Username"
+    CsrfToken:
+      type: "string"
+      pattern: "^[A-Za-z0-9_-]{43}$"
+      description: "A 32-byte random value encoded as unpadded base64url. This is not a session identifier. Keep in browser memory only."
+    CsrfResponse:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "csrf_token"
+        - "expires_in"
+      properties:
+        csrf_token:
+          "$ref": "#/components/schemas/CsrfToken"
+        expires_in:
+          const: 900
+    Credentials:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "username"
+        - "password"
+      properties:
+        username:
+          type: "string"
+          maxLength: 256
+          description: "Trim first, then validate using Username."
+        password:
+          "$ref": "#/components/schemas/Password"
+    LoginInput:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "username"
+        - "password"
+      properties:
+        username:
+          type: "string"
+          maxLength: 256
+        password:
+          "$ref": "#/components/schemas/LoginPassword"
+    PasswordInput:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "current_password"
+        - "new_password"
+      properties:
+        current_password:
+          "$ref": "#/components/schemas/LoginPassword"
+        new_password:
+          "$ref": "#/components/schemas/Password"
+    AccountResponse:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "account"
+      properties:
+        account:
+          "$ref": "#/components/schemas/Account"
+    LoginResponse:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "account"
+        - "csrf_token"
+        - "expires_in"
+      properties:
+        account:
+          "$ref": "#/components/schemas/Account"
+        csrf_token:
+          "$ref": "#/components/schemas/CsrfToken"
+        expires_in:
+          const: 900
+    RegistrationResponse:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "message"
+      properties:
+        message:
+          const: "If this username can be registered, the account is ready. Try signing in or choose another username."
+x-password-policy:
+  normalization: "NFC before hashing and verification; no trimming"
+  minCodePoints: 15
+  maxCodePoints: 256
+  blocklist:
+    - "passwordpassword"
+    - "password123456789"
+    - "123456789012345"
+    - "qwertyuiopasdfgh"
+    - "letmeinletmeinletmein"
+    - "lambda-studio-password"
+    - "lambda-studio-2026"
+    - "cs413-fall-2026-password"
+  contextBlocklist: "Also reject normalized username repeated three times; compare case-insensitively."
+  hash: "Maintained Argon2id implementation, fresh salt, encoded parameters; minimum 19456 KiB, two iterations, one lane. Benchmark during implementation."
+x-rate-limits:
+  registration: "5 attempts per 10 minutes per network and per normalized username."
+  login: "20 attempts per minute per network."
+  passwordChange: "10 attempts per minute per network."
+  accountFailures: "Login/password change: after 5 failures in 60 seconds delay verification 1 second; after 10 delay 2 seconds. No account lockout; successful verification clears failures."
+  expiry: "Fixed attempt windows; rejected attempts do not extend them. Counters reset on restart. See API.md."
+x-durability:
+  database: "SQLite; WAL; synchronous=FULL; foreign_keys=ON on every connection."
+  commit: "Success means committed; interrupted transactions leave the complete old or new state."
+  migration: "Transactional initial schema tracked by PRAGMA user_version; reject unsupported versions."
+  backup: "SQLite backup API to a separate restricted-access file. Never include process-local sessions or deployment secrets."
+  restore: "Validate schema, integrity_check, and foreign_key_check before stopping service and replacing live data; restart clears all sessions and cursors."
