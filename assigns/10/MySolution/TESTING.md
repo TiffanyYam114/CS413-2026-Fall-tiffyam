@@ -1,6 +1,6 @@
 # Testing
 
-Tasks 1 and 2 provide the contract and password-authenticated backend.
+Tasks 1–3 provide the contract, password-authenticated backend, and storage tooling.
 The HTTP tests use Flask's HTTP test client, real Argon2id verification, and
 real SQLite files in temporary directories. They do not start the studio or
 call LAMBDA3. No database or working account credential is submitted.
@@ -57,7 +57,60 @@ iterations, and one lane. Across ten samples, median hashing took 17.05 ms and
 median verification took 17.36 ms. No statistical timing-side-channel analysis
 or production load test has been run.
 
-## Run the checks
+## Durable storage checks
+
+Run only the storage tests from `assigns/10/`:
+
+```text
+python -B -m unittest MySolution.tests.test_storage -v
+```
+
+`tests/test_storage.py` contains 18 storage tests. Together with the 48
+authentication tests, the full backend suite contains 66 tests. All passed on
+December 11, 2026. The storage tests use temporary databases and real SQLite;
+the restart test also uses real loopback HTTP connections to child processes.
+
+| Requirement | Test name | Observed result |
+| --- | --- | --- |
+| Durability settings and repeatable schema setup | `test_connection_durability_settings_and_idempotent_schema` | Every checked connection enables foreign keys/FULL; WAL and repeatable init preserve records |
+| Atomic schema creation | `test_schema_initialization_is_atomic` | Injected failure rolls back both tables and schema version; setup can be retried |
+| Safe initial-schema policy | `test_unknown_and_unversioned_schemas_are_not_reset` | Unsupported/unversioned data is refused and kept |
+| Online WAL backup without protocol secrets | `test_online_backup_captures_wal_and_excludes_protocol_secrets` | Snapshot includes committed WAL changes and no raw test password, session ID, CSRF token, or adjacent environment-file contents; password verifiers remain sensitive |
+| Consistent backup during HTTP writes | `test_online_backup_is_consistent_during_http_writes` | Captured case count, order, and collection revision agree while a writer runs |
+| Separate backup files and no overwrite | `test_backup_refuses_same_files_sidecars_and_overwrite` | Same-file aliases, live WAL destination, and existing backups are refused |
+| Schema, ownership, and stored-data validation | `test_check_rejects_corrupt_schema_owners_payload_and_verifiers` | Corrupt files, unknown versions/tables, broken owners, invalid payloads/metadata, and unsupported verifiers fail checks and cannot become successful backups |
+| Restore requires a stopped app | `test_restore_refuses_running_server` | Direct call and CLI refuse while the live app holds its process lock |
+| Validate before replacing live data | `test_invalid_restore_does_not_touch_live_data` | Invalid candidate leaves the live file unchanged and creates no prior-store archive |
+| Restore data, password state, and safe session behavior | `test_restore_preserves_previous_store_and_revokes_old_sessions` | Program and ordered value/error cases return exactly to the backup state; the old password works and an old session fails; previous data is archived |
+| Recover a corrupt live store | `test_restore_can_replace_a_corrupt_store` | Valid snapshot replaces a corrupt file and preserves the original bytes in an archive |
+| Ownership and revision rules survive restore | `test_restored_accounts_keep_ownership_revisions_and_private_cursors` | Both users keep their own records; uniqueness/revisions remain correct; old cursors and cross-account operations fail |
+| Documented CLI operations | `test_cli_commands_round_trip_and_safe_errors` | Check, backup, and restore subprocess commands succeed; bad inputs produce nonzero safe JSON errors |
+| Crash around commit | `test_process_kill_before_during_and_after_commit_keeps_whole_collection` | Before-commit kill retains old state; after-commit kill retains the complete new state; a racing kill gives one of those states; integrity/ownership checks pass after each |
+| Crash around restore replacement | `test_interrupted_restore_blocks_startup_and_can_be_completed` | Actual process kills before and after file replacement leave a marker that blocks startup; rerunning restore completes recovery |
+| Clean service restart through actual HTTP | `test_actual_http_clean_process_restart_retains_accounts_and_data` | Child server stops cleanly and a new process reloads the account, program, and collection; old cookie fails and a real password login succeeds |
+| Commit errors cannot be reported as saves | `test_commit_failure_is_an_http_error_and_rolls_back` | Injected commit errors return HTTP 500 and leave programs/cases unchanged |
+| Storage does not execute source or SQL-like input | `test_source_and_sql_like_names_are_stored_without_execution` | Invalid LAMBDA text and a SQL-like name are stored literally; account table remains intact |
+
+`tests/storage_worker.py` is a test-only subprocess helper. For commit tests,
+the child performs a real authenticated HTTP-layer mutation and stops at a
+connection wrapper's commit barrier. The parent kills that child using the OS
+process-termination operation. The before/after barriers do not change SQLite's
+commit behavior; the racing case runs the real commit while termination races it.
+The restore barriers similarly pause around real file replacement. There is no
+production crash endpoint or environment variable that enables these helpers.
+
+All modified child processes are temporary fixtures. The real HTTP restart
+server uses an OS-assigned loopback port. Other tests use the HTTP test client.
+The tests do not simulate physical power failure, a failing disk, or a public
+deployment. File locks and atomic replacement were exercised on Windows; the
+POSIX lock/sync branches have not been run here.
+
+See [STORAGE.md](STORAGE.md) for manual init/check/backup/restore commands and
+the exact recovery procedure. The backup API does not copy project directories
+or environment files. Restore necessarily returns password verifiers to the
+backup's point in time; this is demonstrated rather than hidden.
+
+## Run the contract checks
 
 Use Python 3.12 or later. From `10/MySolution/`, run:
 
@@ -89,11 +142,11 @@ length. No example contains a real account credential.
 
 ## Checks still needed
 
-Tasks 3 and 4 must finish controlled process-termination tests around commit,
-integrity and backup/restore commands, browser account screens/adapters,
-unsaved-edit preservation across session expiry, and a real LAMBDA3 studio
-demonstration. Clean app recreation and injected transaction rollback have
-been checked; these do not replace the required crash/recovery demonstration.
+Task 4 must finish browser account screens/adapters, unsaved-edit preservation
+across session expiry, and a real LAMBDA3 studio demonstration. Task 3 now has
+controlled process-termination tests, integrity checks, backup/restore commands,
+and a real HTTP restart test. Physical power loss and storage hardware failures
+have not been tested.
 HTTPS cookie flags were checked through the HTTP test client, not a public
 HTTPS deployment. Full Assign09 regression coverage and the final presentation
 also remain. The contract checker alone cannot verify server behavior.

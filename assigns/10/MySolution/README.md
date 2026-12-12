@@ -1,4 +1,4 @@
-# LAMBDA-studio: Tasks 1 and 2
+# LAMBDA-studio: Tasks 1–3
 
 This folder contains the API contract and a working password-authenticated
 backend. It supports registration, sign-in, sign-out, current-user lookup,
@@ -7,7 +7,8 @@ password change, and private program/collection/case routes.
 Accounts and library records use SQLite. Sessions, CSRF contexts, rate counters,
 and list snapshots stay in server memory and end when the process stops.
 The studio screens and LAMBDA3 execution route are still part of Task 4.
-Backup/restore commands and crash-recovery demonstrations are still part of Task 3.
+Task 3 adds schema setup, integrity checks, online backup, validated offline restore,
+and tests that terminate real processes around commit and restore.
 There is no application UI in this folder yet.
 
 ## Start the backend
@@ -25,13 +26,47 @@ The server listens at `http://127.0.0.1:8001`. Check
 The built-in runner accepts only loopback HTTP and disables debug mode,
 automatic reloads, and request access logs. Use one application process.
 Multiple workers would have different session and cursor stores and are unsupported.
+The store holds a process lock until shutdown; another app opening the same database
+is refused. Embedded callers and tests release it with
+`app.extensions['sqlite_database'].close()` when shutting down.
 
 The server creates `MySolution/data/library.sqlite3` on its first start.
-Use a private directory on the local machine. Windows directory permissions are
-inherited from its parent; this code does not create Windows ACLs. Restrict access
+Use a private directory on the local machine. Set appropriate Windows folder
+permissions; this code does not manage existing folder ACLs. Restrict access
 to the database directory, including its SQLite WAL and shared-memory files.
 Database files, backups, local environments, and environment files are ignored
 by Git and must not be submitted.
+
+## Backup, restore, and recovery
+
+Run these from `assigns/10/`, using the Python environment with the dependencies
+installed. In the README's virtual environment, replace `python` with
+`.\MySolution\.venv\Scripts\python.exe`.
+
+Check the store and create a new backup while the app runs:
+
+```text
+python -B -m MySolution.storage_cli check
+python -B -m MySolution.storage_cli backup --output backups/before-demo.sqlite3
+python -B -m MySolution.storage_cli --database backups/before-demo.sqlite3 check
+```
+
+Stop the app before restoring that backup:
+
+```text
+python -B -m MySolution.storage_cli restore --from backups/before-demo.sqlite3
+python -B -m MySolution.storage_cli check
+```
+
+Restore validates a staged copy before replacing live data. It preserves the old
+database and companion files in a `pre-restore-...` archive. A restore interrupted
+around file replacement leaves a marker that blocks startup until restore is
+completed. Start the app again and sign in; old sessions and cursors are invalid.
+Passwords and records revert to the backup's state.
+
+See [STORAGE.md](STORAGE.md) for `init`, custom paths, schema details, exact
+recovery steps, access restrictions, retention, and recovery limits. There are
+no HTTP backup or restore routes; these are local administrator commands.
 
 ## Review the backend without running tests
 
@@ -87,6 +122,10 @@ flowchart LR
     HTTP --> Rules[Assign09 library rules]
     Rules --> Adapter[Owner-scoped storage adapter]
     Adapter --> Records[(SQLite private library records)]
+    Records --> Backup[(Validated SQLite backups)]
+    Backup --> Restore[Offline restore with prior-store archive]
+    Restore --> Records
+    Restore --> Accounts
     Browser --> RPC[Public RPC integration: Task 4]
     RPC --> Lambda[LAMBDA3]
 ```
@@ -170,16 +209,17 @@ No application code logs passwords, hashes, session IDs, or CSRF tokens. Avoid
 adding debug/request logging or running Flask in debug mode.
 
 SQLite uses WAL, `synchronous=FULL`, foreign keys, parameterized queries, and an
-initial versioned schema. Clean restart and a transaction rollback are tested.
-Controlled process termination around commit, integrity commands, safe backup,
-validated restore, and a complete recovery demonstration still belong to Task 3.
-Do not copy a running WAL database's main file alone as a backup. There are no
-backup/restore commands yet, and no full crash-recovery claim is made.
+initial versioned schema. Tests cover a real HTTP service restart, termination
+before/during/after commit, online backup, validated restore, and interruption
+before and after restore's file replacement. Do not copy a running WAL database's
+main file alone as a backup. Use the commands in [STORAGE.md](STORAGE.md).
+Physical power failure and failing storage hardware have not been tested.
 
 Account deletion, email verification, password reset, external account recovery,
 MFA, social login, and identity proofing are not implemented. Accounts remain
 until the local administrator retires the store. Users can delete their library
-records through the API. Any later backups need a separate retention policy.
+records through the API. Backups and pre-restore archives remain until the local
+administrator removes them; deleting a live record does not remove older copies.
 This is a local classroom system, not a production account service.
 
 ## Tests and remaining work
@@ -192,7 +232,7 @@ python -B -m unittest discover -s MySolution/tests -t . -v
 
 See [TESTING.md](TESTING.md) for requirement-to-test mapping and observed results,
 [API.md](API.md) and [openapi.yaml](openapi.yaml) for the contract, and
-[AI-TRANSCRIPT.md](AI-TRANSCRIPT.md) for AI assistance. Tasks 3 and 4 must finish
-backup/recovery tooling, browser forms and adapters, unsaved-edit preservation,
+[AI-TRANSCRIPT.md](AI-TRANSCRIPT.md) for AI assistance. Task 4 must finish
+browser forms and adapters, unsaved-edit preservation,
 and real LAMBDA3 execution. The full final-project explanation and presentation
 are also still required.

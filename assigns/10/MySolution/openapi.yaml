@@ -2,7 +2,7 @@ openapi: "3.1.0"
 info:
   title: "LAMBDA-studio password-authenticated library API"
   version: "1.0.0"
-  description: "Assignment 10 API contract. Task 2 implements the authentication and owner-scoped library backend. Backup/recovery tooling and studio/RPC integration are still pending. API.md defines validation order, password/session settings, CSRF flow, ownership, transaction rules, and complete HTTP examples. All REST responses use Cache-Control: no-store. All REST errors use ErrorResponse. HTML pages and assets are public and outside this JSON contract."
+  description: "Assignment 10 API contract. Tasks 2 and 3 implement the authentication, owner-scoped library backend, and local storage maintenance commands. Studio/RPC integration is still pending. API.md defines validation order, password/session settings, CSRF flow, ownership, transaction rules, and complete HTTP examples. STORAGE.md documents schema setup, integrity checks, backup, and offline restore. All REST responses use Cache-Control: no-store. All REST errors use ErrorResponse. HTML pages and assets are public and outside this JSON contract."
 servers:
   -
     url: "http://127.0.0.1:8001"
@@ -1627,4 +1627,4 @@ x-durability:
   commit: "Success means committed; interrupted transactions leave the complete old or new state."
   migration: "Transactional initial schema tracked by PRAGMA user_version; reject unsupported versions."
   backup: "SQLite backup API to a separate restricted-access file. Never include process-local sessions or deployment secrets."
-  restore: "Validate schema, integrity_check, and foreign_key_check before stopping service and replacing live data; restart clears all sessions and cursors."
+  restore: "Stop service; validate staged snapshot schema, integrity_check, foreign_key_check, and records; preserve prior database/companions and replace live data under an OS process lock. A pending marker blocks startup after interrupted restore. Restart clears all sessions and cursors. See STORAGE.md for local commands."

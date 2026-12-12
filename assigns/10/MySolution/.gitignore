@@ -9,3 +9,7 @@ backups/
 *.sqlite3-wal
 *.sqlite3-shm
 node_modules/
+*.service.lock
+*.maintenance.lock
+*.restore-pending
+.restore-marker-*.tmp

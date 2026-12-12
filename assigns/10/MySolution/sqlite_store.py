@@ -1,56 +1,66 @@
 """Transactional account records and a per-owner Assign09 storage adapter.
 
 Cases stay ordered inside their collection's JSON payload. The SQL owner column
-is authoritative and never comes from the JSON body. Backup tooling is Task 3.
+is authoritative and never comes from the JSON body. Maintenance is in storage_tools.
 """
 
 from contextlib import closing, contextmanager
 import json
+import os
 from pathlib import Path
 import sqlite3
 from threading import RLock, local
 from uuid import uuid4
+from weakref import finalize
+
+from .storage_lock import StorageError, companion, service_lease
+from .storage_schema import initialize
 
 
 class SQLiteDatabase:
     def __init__(self, path):
         self.path = Path(path).resolve()
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.lock = RLock()
         self.local = local()
-        with closing(self.connect()) as connection:
-            connection.execute('PRAGMA journal_mode=WAL')
-        with self.transaction() as connection:
-            version = connection.execute('PRAGMA user_version').fetchone()[0]
-            if version not in {0, 1}:
-                raise RuntimeError('Unsupported database schema version.')
-            if version == 0:
-                # Never treat an unversioned existing database as an empty store.
-                if connection.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchone():
-                    raise RuntimeError('Unversioned database is not empty.')
-                connection.execute('''CREATE TABLE accounts (
-                    id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE,
-                    password_hash TEXT NOT NULL, disabled INTEGER NOT NULL DEFAULT 0,
-                    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-                )''')
-                connection.execute('''CREATE TABLE records (
-                    id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-                    kind TEXT NOT NULL CHECK(kind IN ('programs','collections')),
-                    name TEXT NOT NULL, payload TEXT NOT NULL CHECK(json_valid(payload)),
-                    UNIQUE(owner_id, kind, name)
-                )''')
-                connection.execute('CREATE INDEX records_owner ON records(owner_id, kind)')
-                connection.execute('PRAGMA user_version=1')
-            # Fail during startup for an incomplete or damaged known schema.
-            connection.execute('SELECT id,username,password_hash,disabled,created_at FROM accounts LIMIT 0')
-            connection.execute('SELECT id,owner_id,kind,name,payload FROM records LIMIT 0')
+        self._closed = False
+        lease = service_lease(self.path).acquire()
+        self._release = finalize(self, lease.close)
+        try:
+            if companion(self.path, '.restore-pending').exists():
+                raise StorageError('A restore was interrupted. Complete restore before starting the application.')
+            if not self.path.exists():
+                descriptor = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                os.close(descriptor)
+            with closing(self.connect()) as connection:
+                if connection.execute('PRAGMA journal_mode=WAL').fetchone()[0].lower() != 'wal':
+                    raise StorageError('The database does not support the required WAL journal mode.')
+            with self.transaction() as connection:
+                initialize(connection)
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self):
+        with self.lock:
+            self._closed = True
+            self._release()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.close()
 
     def connect(self):
+        if self._closed:
+            raise StorageError('The database service is closed.')
         connection = sqlite3.connect(self.path, timeout=5, isolation_level=None)
         try:
             connection.row_factory = sqlite3.Row
             connection.execute('PRAGMA foreign_keys=ON')
             connection.execute('PRAGMA synchronous=FULL')
+            connection.execute('PRAGMA secure_delete=ON')
             return connection
         except BaseException:
             connection.close()

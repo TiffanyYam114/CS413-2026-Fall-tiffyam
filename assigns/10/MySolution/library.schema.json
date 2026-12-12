@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Library input validation reused from Assign09",
+  "title": "Library input and stored-record validation reused from Assign09",
   "$defs": {
     "NameInput": {
       "type": "string",
@@ -114,6 +114,133 @@
         },
         "description": {
           "$ref": "#/$defs/Description"
+        }
+      }
+    },
+    "Id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "description": "An opaque service-generated ID. Clients copy it without interpreting it."
+    },
+    "StoredName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+    },
+    "Timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$",
+      "description": "UTC ISO 8601 timestamp ending in Z."
+    },
+    "Revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "Case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "source",
+        "expected",
+        "description"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "$ref": "#/$defs/StoredName"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "expected": {
+          "$ref": "#/$defs/Expected"
+        },
+        "description": {
+          "$ref": "#/$defs/Description"
+        }
+      }
+    },
+    "Program": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "source",
+        "description",
+        "created_at",
+        "updated_at",
+        "revision"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "$ref": "#/$defs/StoredName"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "description": {
+          "$ref": "#/$defs/Description"
+        },
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "updated_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "revision": {
+          "$ref": "#/$defs/Revision"
+        }
+      }
+    },
+    "Collection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "description",
+        "created_at",
+        "updated_at",
+        "revision",
+        "cases"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "$ref": "#/$defs/StoredName"
+        },
+        "description": {
+          "$ref": "#/$defs/Description"
+        },
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "updated_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "cases": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/Case"
+          }
         }
       }
     }

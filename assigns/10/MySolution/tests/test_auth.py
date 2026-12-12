@@ -57,6 +57,7 @@ class AuthTests(unittest.TestCase):
         self.clock = Clock()
         self.delays = []
         self.app = create_app(self.path, clock=self.clock, sleeper=self.delays.append)
+        self.addCleanup(self.app.extensions['sqlite_database'].close)
         self.app.test_client_class = LocalClient
         self.client = self.app.test_client()
         self.tokens = {}
@@ -264,6 +265,7 @@ class AuthTests(unittest.TestCase):
     def test_https_cookie_host_prefix_and_secure(self):
         settings = AuthSettings(origin='https://studio.example.test')
         app = create_app(Path(self.tmp.name) / 'secure.sqlite3', settings)
+        self.addCleanup(app.extensions['sqlite_database'].close)
         c = app.test_client()
         origin = settings.origin
         def call(method, path, **kwargs):
@@ -620,7 +622,9 @@ class AuthTests(unittest.TestCase):
         self.program('Second')
         cursor = self.send('GET', '/programs?limit=1').json['next_cursor']
         cookie = self.client.get_cookie('lambda_session').value
+        self.app.extensions['sqlite_database'].close()
         self.app = create_app(self.path, clock=self.clock, sleeper=self.delays.append)
+        self.addCleanup(self.app.extensions['sqlite_database'].close)
         self.app.test_client_class = LocalClient
         self.client = self.app.test_client()
         self.client.set_cookie('lambda_session', cookie)

@@ -16,6 +16,14 @@ Implement Task 2: Implement password authentication and session security.
 
 ### Output Review and Testing:
 
-Codex reused the Assign09 HTTP transport, library rules, validation, and input
-schemas and added separate authentication policy, password-hashing, service, and
-HTTP modules. Codex also added `test_auth.py`, which tests the backend through HTTP requests, using real Argon2id password verification and temporary SQLite databases. All tests pass.
+Codex reused the Assign09 HTTP transport, library rules, validation, and inputschemas and added separate authentication policy, password-hashing, service, and HTTP modules. Codex also added `test_auth.py`, which tests the backend through HTTP requests, using real Argon2id password verification and temporary SQLite databases. All tests pass.
+
+## Prompt 3
+
+### Prompt:
+
+Implement Task 3: Implement durable storage.
+
+### Output Review and Testing:
+
+Codex extended the existing SQLite adapter with explicit schema setup and validation, process locks, and maintenance commands for integrity checks, online backup, and offline restore. Codex also added `test_storage.py`, which tests for schema setup, database settings, backups, validation, and restoration. All tests pass. 

@@ -3,11 +3,12 @@
 ## Purpose and scope
 
 This is the Assignment 10 contract for REST API version 1.0. It extends the
-student's Assignment 09 contract. Tasks 1 and 2 now provide the contract and
+student's Assignment 09 contract. Tasks 1–3 now provide the contract and
 password-authenticated backend. The backend includes SQLite accounts and an
 owner-scoped library adapter so all library routes can enforce access checks.
-Backup/recovery tooling, the studio account screens, and the real LAMBDA3
-integration are still work for Tasks 3 and 4. See [README.md](README.md) for
+Schema setup, integrity checks, online backups, and validated offline restore
+are implemented. The studio account screens and real LAMBDA3 integration remain
+for Task 4. See [README.md](README.md) for
 startup instructions and [TESTING.md](TESTING.md) for checks that were run.
 
 The application lets users register, sign in, and save private programs and
@@ -301,11 +302,19 @@ copy of the current store until restore is validated. Accounts and saved records
 survive restart; sessions, CSRF contexts, rate counters, and cursors are cleared.
 No restore may revive a login session. Restricted backup access is required
 because backups contain account names and password verifiers. Backups must not
-contain deployment keys, environment files, or raw session IDs. Recovery tooling
-and exact commands belong to Task 3; they are not yet implemented.
+contain deployment keys, environment files, or raw session IDs. See
+[STORAGE.md](STORAGE.md) for the implemented schema, backup, restore, and
+integrity-check commands, including recovery from interrupted restore.
+
+The application holds an OS process lock for its database. Restore requires the
+app to stop, validates a staged copy, archives the previous database and companions,
+and replaces the live file. A pending-restore marker blocks startup after an
+interruption until the operator completes restore. These are local administrator
+commands; they are not HTTP routes. Restored password verifiers and library
+records reflect the backup's time, while sessions and cursors are always discarded.
 
 The backend reads the following environment variables. Relative database paths
-are resolved from `MySolution/`. `BACKUP_DIR` is reserved for Task 3:
+are resolved from `MySolution/`. `BACKUP_DIR` is read by the maintenance CLI:
 
 | Setting | Default or rule |
 | --- | --- |
