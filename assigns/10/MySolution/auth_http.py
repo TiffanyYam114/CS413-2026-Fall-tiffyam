@@ -10,7 +10,7 @@ from .database_errors import ApiError, invalid
 
 
 class AuthHTTP:
-    PUBLIC = {'health', 'auth_csrf', 'auth_register', 'auth_login'}
+    PUBLIC = {'health', 'auth_csrf', 'auth_register', 'auth_login', 'studio', 'studio_asset', 'rpc'}
 
     def __init__(self, app, auth, read_body):
         self.auth = auth
@@ -55,9 +55,11 @@ class AuthHTTP:
             raise ApiError(400, 'invalid_request', 'Request must use the configured application origin.')
         if not self.settings.secure and not is_loopback(request.remote_addr or ''):
             raise ApiError(400, 'invalid_request', 'Local HTTP accepts only loopback clients.')
+        if request.endpoint == 'rpc':
+            return  # Public execution never resolves accounts or library data.
         protected = request.endpoint not in self.PUBLIC
         g.session = self.auth.authenticate(self.cookie(self.settings.session_cookie), required=protected)
-        if request.method in {'POST', 'PUT', 'DELETE', 'PATCH'}:
+        if request.endpoint != 'rpc' and request.method in {'POST', 'PUT', 'DELETE', 'PATCH'}:
             self.origin()
             self.auth.check_csrf(g.session, self.cookie(self.settings.context_cookie, context=True),
                                  request.headers.get('X-CSRF-Token'))

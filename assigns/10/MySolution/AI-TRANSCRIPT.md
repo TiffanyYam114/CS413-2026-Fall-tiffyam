@@ -11,19 +11,23 @@ Codex added `API.md` and `openapi.yaml`. I reviewed `API.md` and checked that th
 ## Prompt 2
 
 ### Prompt:
-
 Implement Task 2: Implement password authentication and session security.
 
 ### Output Review and Testing:
-
 Codex reused the Assign09 HTTP transport, library rules, validation, and inputschemas and added separate authentication policy, password-hashing, service, and HTTP modules. Codex also added `test_auth.py`, which tests the backend through HTTP requests, using real Argon2id password verification and temporary SQLite databases. All tests pass.
 
 ## Prompt 3
 
 ### Prompt:
-
 Implement Task 3: Implement durable storage.
 
 ### Output Review and Testing:
+Codex extended the existing SQLite adapter with explicit schema setup and validation, process locks, and maintenance commands for integrity checks, online backup, and offline restore. Codex also added `test_storage.py`, which tests for schema setup, database settings, backups, validation, and restoration. All tests pass.
 
-Codex extended the existing SQLite adapter with explicit schema setup and validation, process locks, and maintenance commands for integrity checks, online backup, and offline restore. Codex also added `test_storage.py`, which tests for schema setup, database settings, backups, validation, and restoration. All tests pass. 
+## Prompt 4
+
+### Prompt:
+Implement Task 4: Integrate and test the studio.
+
+### Output Review and Testing:
+Codex added the browser authentication adapter and account forms, connected authenticated storage requests, preserved drafts across 401 and sign-out, and added real HTTP and headless-browser integration checks. Codex also added `test_studio.py`, which tests for real integration, browser workflows, public/protected routes, and JavaScript unit tests. All tests pass.

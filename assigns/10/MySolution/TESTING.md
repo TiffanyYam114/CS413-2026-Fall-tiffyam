@@ -1,9 +1,10 @@
 # Testing
 
-Tasks 1–3 provide the contract, password-authenticated backend, and storage tooling.
-The HTTP tests use Flask's HTTP test client, real Argon2id verification, and
-real SQLite files in temporary directories. They do not start the studio or
-call LAMBDA3. No database or working account credential is submitted.
+Tasks 1–4 provide the contract, backend, storage tooling and integrated studio.
+Backend tests use Flask's HTTP test client, real Argon2id and temporary SQLite
+files. Studio integration tests also start a real loopback HTTP server, call
+real LAMBDA3 and drive a real headless browser. No database or working account
+credential is submitted.
 
 ## Backend checks
 
@@ -140,13 +141,53 @@ The examples use placeholder passwords and made-up IDs. The OpenAPI examples
 use repeated `A` or `B` characters as visibly fake tokens that have the required
 length. No example contains a real account credential.
 
-## Checks still needed
+## Studio integration: observed December 12, 2026
 
-Task 4 must finish browser account screens/adapters, unsaved-edit preservation
-across session expiry, and a real LAMBDA3 studio demonstration. Task 3 now has
-controlled process-termination tests, integrity checks, backup/restore commands,
-and a real HTTP restart test. Physical power loss and storage hardware failures
-have not been tested.
+The full command above passed **70 Python test methods**, including the 66
+existing backend/storage tests and four studio methods. The client-unit method
+also ran **18 JavaScript tests** (13 retained studio tests and five auth-adapter
+tests), all passing. The separate contract checker passed all checks, including
+96 schema examples. Environment: Windows, Python 3.15.2, Node.js 26.13.0 and
+headless Chrome 158.0.8127.108. The full suite completed in about 29 seconds.
+
+Run only the studio checks with:
+
+```text
+python -B -m unittest MySolution.tests.test_studio -v
+```
+
+Node.js 22+ and an installed Chrome/Edge/Chromium are required. If necessary,
+set `STUDIO_BROWSER` to the browser executable. The browser launches hidden,
+uses a temporary profile, and closes when the test ends. A missing Node/browser
+is reported as a skipped test, not a successful demonstration. In Codex's
+Windows sandbox, browser debugging stalled; the successful full run used
+approved execution outside the sandbox.
+
+| Test | Boundary and observed result |
+| --- | --- |
+| `test_authenticated_adapters_real_http_persistence_and_lambda3` / `integration.mjs` | Registers isolated accounts; verifies actual passwords; saves/reloads via HTTP and SQLite; checks stale revisions, 401 draft retention, relogin, cross-account 404/list isolation, password change, case editing/deletion and record deletion. Runs real value/syntax/type cases and checks case IDs and captured sources. |
+| `test_browser_account_workflows_and_preserved_drafts` / `browser-smoke.mjs` | Actual account forms register/sign in, save and reload a program, then save a collection. Test-only browser cookie clearing triggers a real server 401 on save; all three editor drafts survive relogin. A second request refreshes CSRF and changes the program: UI reports 403, then stale conflict after explicit retry, retaining the draft. Real LAMBDA3 produces three passing results with snapshot details. Sign-out/relogin and password change retain drafts. No JavaScript exceptions, application browser storage or readable session cookie; controls fit a 390px viewport. |
+| `test_public_pages_assets_and_rpc_are_separate_from_library` | Public account pages and allowlisted assets load; missing/traversal assets return 404; anonymous library request returns 401; public real RPC typechecks `40 + 2`. |
+| `test_client_units` / `legacy-studio.test.mjs`, `auth.test.mjs` | Unit checks cover conditional headers, pagination, errors/timeouts, no write replay, token bootstrap/rotation/expiry, 401 notification, explicit retry after 403, rate limits, exact result comparisons and immutable run snapshots during concurrent edits. |
+
+Successful integration uses no mocked password verification or LAMBDA3.
+`integration.mjs` has a **test-only Node cookie jar**, because Node fetch does
+not manage browser cookies. Production JavaScript delegates cookies to the
+browser and cannot read the session ID. `browser-smoke.mjs` uses only browser
+automation, isolated fixture accounts/passwords and a temporary SQLite store.
+Its cookie clearing models loss of authentication; actual idle/absolute expiry,
+revocation and restart are independently covered by the backend tests above.
+Unit tests deliberately fake transport responses, errors and delayed execution
+to test failures and snapshot association. Those unit checks do not count as
+the real LAMBDA3 demonstration.
+
+The test-only temporary credentials are not deployment credentials. No default
+account, public test-control endpoint or authentication bypass is installed.
+
+## Remaining limits
+
+Physical power loss and storage hardware failures have not been tested.
 HTTPS cookie flags were checked through the HTTP test client, not a public
-HTTPS deployment. Full Assign09 regression coverage and the final presentation
-also remain. The contract checker alone cannot verify server behavior.
+HTTPS deployment. Browser keyboard/screen-reader review and the final project
+explanation report, slides and live presentation remain. The contract checker
+alone cannot verify server behavior.

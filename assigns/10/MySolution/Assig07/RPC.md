@@ -2,13 +2,13 @@
 
 This is the retained Assign07 version 1.0 execution contract. The studio uses
 `POST /rpc` on the same application origin, `http://127.0.0.1:8001` locally.
-The route forwards execution to the real Assign07 service. It has no access
-to accounts or library records. This file defines the required behavior;
-Assignment 10 Task 1 does not implement or test the service.
+The route runs the retained real Assign07 transport, dispatcher and LAMBDA3
+implementation in this submission. It has no access to accounts or library
+records. Task 4 tests its real value, syntax-error and type-error outcomes.
 
 ## HTTP endpoint
 
-Send every operation to `POST /rpc`. For local development, the planned URL
+Send every operation to `POST /rpc`. For local development, the URL
 is `http://127.0.0.1:8001/rpc`.
 
 Use `Content-Type: application/json`. An optional `charset=utf-8` parameter

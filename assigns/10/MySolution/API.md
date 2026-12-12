@@ -3,12 +3,12 @@
 ## Purpose and scope
 
 This is the Assignment 10 contract for REST API version 1.0. It extends the
-student's Assignment 09 contract. Tasks 1–3 now provide the contract and
+student's Assignment 09 contract. Tasks 1–4 provide the studio and
 password-authenticated backend. The backend includes SQLite accounts and an
 owner-scoped library adapter so all library routes can enforce access checks.
 Schema setup, integrity checks, online backups, and validated offline restore
-are implemented. The studio account screens and real LAMBDA3 integration remain
-for Task 4. See [README.md](README.md) for
+are implemented, along with account screens and real LAMBDA3 integration.
+See [README.md](README.md) for
 startup instructions and [TESTING.md](TESTING.md) for checks that were run.
 
 The application lets users register, sign in, and save private programs and
@@ -17,7 +17,7 @@ Sessions and pagination cursors do not survive restarts. The library stores
 source as text; the separate LAMBDA3 service runs it.
 
 The normal deployment is one Python 3.12+ application process. Serve the studio,
-REST API, and forwarded `/rpc` endpoint from the same origin. Local examples use
+REST API, and isolated `/rpc` endpoint from the same origin. Local examples use
 `http://127.0.0.1:8001`. HTTPS is required outside loopback development.
 
 ## Public and protected routes

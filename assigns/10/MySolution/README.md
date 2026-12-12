@@ -1,17 +1,13 @@
-# LAMBDA-studio: Tasks 1–3
+# Password-authenticated LAMBDA-studio
 
-This folder contains the API contract and a working password-authenticated
-backend. It supports registration, sign-in, sign-out, current-user lookup,
-password change, and private program/collection/case routes.
+Tasks 1 through 4 are implemented: the studio, account/session/CSRF adapters, private
+library REST API, durable SQLite store and real Assign07 LAMBDA3 service run
+in one application. All runtime code is contained in this folder.
 
-Accounts and library records use SQLite. Sessions, CSRF contexts, rate counters,
-and list snapshots stay in server memory and end when the process stops.
-The studio screens and LAMBDA3 execution route are still part of Task 4.
-Task 3 adds schema setup, integrity checks, online backup, validated offline restore,
-and tests that terminate real processes around commit and restore.
-There is no application UI in this folder yet.
+Accounts and saved records survive restarts. Sessions, CSRF contexts, rate
+counters and pagination snapshots are process-local and end on restart.
 
-## Start the backend
+## Start the studio
 
 Use Python 3.12 or later. From `assigns/10/`, run these PowerShell commands:
 
@@ -21,7 +17,8 @@ python -m venv MySolution/.venv
 .\MySolution\.venv\Scripts\python.exe -B -m MySolution.database_app
 ```
 
-The server listens at `http://127.0.0.1:8001`. Check
+Open `http://127.0.0.1:8001/` for the studio, `/register` to create an account,
+and `/signin` to sign in. The server also provides `/rpc` and the versioned REST API. Check
 `http://127.0.0.1:8001/api/v1/health`. Stop it with Ctrl+C.
 The built-in runner accepts only loopback HTTP and disables debug mode,
 automatic reloads, and request access logs. Use one application process.
@@ -114,7 +111,10 @@ owner column is separate from the JSON returned to the client.
 
 ```mermaid
 flowchart LR
-    Browser[Browser forms and studio: Task 4] --> HTTP[REST routes]
+    Browser[Browser studio and account forms] --> ClientAuth[Authentication adapter: status and CSRF]
+    Browser --> ClientStorage[REST storage adapter]
+    ClientStorage --> ClientAuth
+    ClientAuth --> HTTP[REST routes]
     HTTP --> Auth[Password, session, CSRF and Origin checks]
     Auth --> Verifier[Argon2id password verifier]
     Auth --> Accounts[(SQLite accounts)]
@@ -126,7 +126,7 @@ flowchart LR
     Backup --> Restore[Offline restore with prior-store archive]
     Restore --> Records
     Restore --> Accounts
-    Browser --> RPC[Public RPC integration: Task 4]
+    Browser --> RPC[Public isolated Assign07 RPC]
     RPC --> Lambda[LAMBDA3]
 ```
 
@@ -232,7 +232,46 @@ python -B -m unittest discover -s MySolution/tests -t . -v
 
 See [TESTING.md](TESTING.md) for requirement-to-test mapping and observed results,
 [API.md](API.md) and [openapi.yaml](openapi.yaml) for the contract, and
-[AI-TRANSCRIPT.md](AI-TRANSCRIPT.md) for AI assistance. Task 4 must finish
-browser forms and adapters, unsaved-edit preservation,
-and real LAMBDA3 execution. The full final-project explanation and presentation
-are also still required.
+[AI-TRANSCRIPT.md](AI-TRANSCRIPT.md) for AI assistance. Node.js 22+ runs the
+client tests. Chrome, Edge or Chromium runs the browser demonstration; set
+`STUDIO_BROWSER` to its executable when automatic detection is unavailable.
+The final project explanation report and presentation/slides remain separate
+submission work.
+
+## Studio walkthrough
+
+1. Open `/register`. Choose a fresh username and a password meeting the policy.
+   Registration deliberately gives the same acknowledgement for an available
+   or duplicate username. Sign in using the application form.
+2. Name a program, enter `40 + 2`, and save. Reload the page, choose the saved
+   program, and open it to verify the saved source.
+3. Create and save a collection. Add a case with source `40 + 2` and formatted
+   value `42`. Add another with source `(` and expected Syntax error. Click
+   **Run saved cases**. Both pass through the real LAMBDA3 service. Expand
+   **View snapshot** to see the case ID, collection revision and source used.
+4. Edit the program or a case without saving. Sign out, then sign in again
+   with the same account: drafts remain. An expired session or server `401`
+   shows the same sign-in form without navigation. Save explicitly after
+   signing in; failed writes are never automatically replayed.
+5. Change the password from the account panel. Other sessions are revoked;
+   the current session and CSRF token rotate. Sign out when done.
+
+Drafts exist only in tab memory: navigation, reload and closing the tab lose
+unsaved work. The browser warns before leaving with dirty editors. Signing in
+as a different account is refused for an existing workspace; save or copy
+work, then reload to switch. No application local/session storage is used.
+Passwords are cleared from forms after each account request. Cookie handling
+belongs to the browser; JavaScript never reads the HttpOnly session identifier.
+CSRF tokens are held in memory and refreshed before expiry. A 403 clears the
+cached token and displays the server message; the next explicit attempt
+bootstraps a fresh token. Separate tabs can refresh the shared CSRF context,
+so a retry may be needed. Network, validation, rate-limit and stale-write
+errors leave drafts intact. A stale revision requires reviewing/reloading the
+server copy; it is never silently overwritten.
+
+The database service only stores source/expectation snapshots. The separate
+execution client sends saved source to `/rpc`; the Assign07 dispatcher invokes
+real parsing, type checking and bounded evaluation. Each run captures its
+collection before awaiting execution, so later case edits cannot relabel its
+results. See [Assig07/RPC.md](Assig07/RPC.md) for source, body and execution
+limits. No external identity provider or second service process is required.

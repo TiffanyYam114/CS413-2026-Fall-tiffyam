@@ -14,6 +14,7 @@ from .database_errors import ApiError, invalid
 from .database_service import DatabaseService
 from .database_validation import MAX_BODY_BYTES, list_parameters, parse_json, validate_token
 from .sqlite_store import OwnerStore, SQLiteDatabase
+from .studio import register_studio
 
 PREFIX = "/api/v1"
 
@@ -99,6 +100,7 @@ def create_app(path=None, settings=None, *, clock=time.monotonic, sleeper=time.s
         return parse_json(request.get_data())
 
     auth_http = AuthHTTP(app, auth, body)
+    register_studio(app)
 
     def record_response(kind, record, status=200, location=False):
         key = "program" if kind == "programs" else "collection"
