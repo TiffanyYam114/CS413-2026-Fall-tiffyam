@@ -219,6 +219,6 @@ file replacement. All tests use isolated temporary data.
 These tests exercise process crashes, not a physical power failure or failing
 storage hardware. SQLite durability still depends on the filesystem and device
 honoring writes. The tooling syncs files before publishing and syncs directories
-where supported; Windows directory sync is not provided by this code. Public
-deployment, browser workflows, and real LAMBDA3 integration still need their
-separate checks in Task 4.
+where supported; Windows directory sync is not provided by this code. Browser
+workflows and real LAMBDA3 integration have their own passing checks in
+[TESTING.md](TESTING.md). Public deployment is outside the required local scope.

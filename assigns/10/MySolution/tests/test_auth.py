@@ -143,10 +143,17 @@ class AuthTests(unittest.TestCase):
 
     def test_username_rules(self):
         self.bootstrap()
-        for index, name in enumerate(['ab', '_alice', 'álïce', 'a' * 33, 'a' * 257, 'ali ce']):
+        for index, name in enumerate(['ab', '_alice', 'álïce', 'a' * 33, 'a' * 257, 'ali ce', '\u212aate']):
             with self.subTest(name=name):
                 r = self.send('POST', '/auth/register', {'username': name, 'password': PASSWORD}, peer=f'127.0.0.{index + 2}')
                 self.assert_status(r, 400, 'invalid_request')
+
+    def test_nonascii_username_cannot_alias_an_ascii_account_at_login(self):
+        self.register('kate')
+        self.bootstrap()
+        result = self.send('POST', '/auth/login', {'username': '\u212aate', 'password': PASSWORD})
+        self.assert_status(result, 401, 'invalid_credentials')
+        self.login('KATE')
 
     def test_password_length_unicode_spaces_and_nfc(self):
         self.bootstrap()

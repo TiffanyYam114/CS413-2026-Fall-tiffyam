@@ -98,9 +98,11 @@ def fields(body, required):
 
 def username(value, *, login=False):
     if len(value) <= 256:
-        normalized = value.strip().lower()
-        if USERNAME.fullmatch(normalized):
-            return normalized
+        trimmed = value.strip()
+        # Validate the submitted alphabet before case normalization: Unicode
+        # characters such as the Kelvin sign can lowercase to ASCII letters.
+        if USERNAME.fullmatch(trimmed):
+            return trimmed.lower()
     if login:
         return None
     raise invalid('Use 3 to 32 ASCII letters, digits, underscores, or hyphens; start with a letter or digit.')

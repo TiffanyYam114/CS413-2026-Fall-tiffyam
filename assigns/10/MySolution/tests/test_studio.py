@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from threading import Thread
 import unittest
@@ -80,6 +81,45 @@ class StudioTests(unittest.TestCase):
     def test_client_units(self):
         self.run_node('legacy-studio.test.mjs')
         self.run_node('auth.test.mjs')
+
+    def test_submission_runs_without_sibling_assignments(self):
+        source = Path(__file__).resolve().parents[1]
+        with TemporaryDirectory() as directory:
+            shutil.copytree(source, Path(directory) / 'MySolution',
+                ignore=shutil.ignore_patterns('__pycache__', '*.pyc', '.venv',
+                    'venv', 'data', 'backups', 'node_modules', '.git', '.env', '*.sqlite3*'))
+            script = '''
+from pathlib import Path
+from MySolution.database_app import create_app
+from MySolution.Assig07 import lambda_service
+assert Path(lambda_service.lambda3.__file__).resolve().is_relative_to(Path('MySolution').resolve())
+app = create_app(Path('isolated.sqlite3'))
+try:
+    client = app.test_client()
+    origin = 'http://127.0.0.1:8001'
+    with client.get('/', base_url=origin) as page:
+        assert page.status_code == 200
+    for method, params in [
+        ('lambda.interpret', {'source':'40 + 2'}),
+        ('lambda.compile', {'source':'40 + 2', 'target':'python'}),
+        ('lambda.compile', {'source':'40 + 2', 'target':'javascript'}),
+    ]:
+        reply = client.post('/rpc', base_url=origin, json={
+            'jsonrpc':'2.0', 'id':1, 'method':method, 'params':params})
+        assert 'result' in reply.json, reply.json
+    assert client.get('/api/v1/programs', base_url=origin).status_code == 401
+finally:
+    app.extensions['sqlite_database'].close()
+'''
+            # A script file gives multiprocessing's spawn worker an importable
+            # main module on Windows. Guard it to prevent recursive startup.
+            script = "if __name__ == '__main__':\n" + ''.join('    ' + line + '\n' for line in script.splitlines())
+            runner = Path(directory) / 'smoke.py'
+            runner.write_text(script, encoding='utf-8')
+            result = subprocess.run([sys.executable, '-B', str(runner)], cwd=directory,
+                env={**os.environ, 'PYTHONPATH':'', 'PYTHONDONTWRITEBYTECODE':'1'},
+                capture_output=True, text=True, encoding='utf-8', timeout=30)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 if __name__ == '__main__':

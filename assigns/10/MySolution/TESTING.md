@@ -188,6 +188,68 @@ account, public test-control endpoint or authentication bypass is installed.
 
 Physical power loss and storage hardware failures have not been tested.
 HTTPS cookie flags were checked through the HTTP test client, not a public
-HTTPS deployment. Browser keyboard/screen-reader review and the final project
-explanation report, slides and live presentation remain. The contract checker
-alone cannot verify server behavior.
+HTTPS deployment. Manual browser keyboard/screen-reader review is not claimed.
+The report and slides are now prepared; student review and delivery of the live
+presentation remain. The contract checker alone cannot verify server behavior.
+
+## Mandatory-requirement audit: December 12, 2026
+
+The final full run passed **153 Python test methods with zero failures or
+skips**, plus **18 JavaScript unit checks** invoked by the studio test. It took
+54.283 seconds on the Windows/Python/Node/Chrome environment listed above.
+The contract checker passed again, including all **96 OpenAPI examples**.
+The trace command produced type `sint`, value `42`, and both generated main
+bodies shown in EXPLANATION.md.
+
+| Module | Methods | Evidence |
+| --- | ---: | --- |
+| `test_auth.py` | 49 | Credential/session/CSRF/isolation checks plus Unicode username alias rejection |
+| `test_database_regression.py` | 43 | Assign09 CRUD, validation, revisions, pagination and concurrency on authenticated SQLite |
+| `test_rpc.py` | 38 | Assign07 RPC regression through the integrated application's public execution route |
+| `test_storage.py` | 18 | Durability, process-crash, backup/restore and actual HTTP restart |
+| `test_studio.py` | 5 | Real adapters/browser flow, public-route checks, JS units and standalone submission execution |
+
+Run these with the full-suite command above. Individual checks can also run
+from `assigns/10/`:
+
+```text
+python -B -m unittest MySolution.tests.test_database_regression MySolution.tests.test_rpc -v
+python -B -m MySolution.tools.explain_trace
+```
+
+| Requirement | Representative tests | Observed result |
+| --- | --- | --- |
+| ASCII before username normalization | `test_username_rules`, `test_nonascii_username_cannot_alias_an_ascii_account_at_login` | Kelvin-sign names cannot register or sign in as ASCII `kate`; uppercase ASCII succeeds |
+| Retained CRUD validation and limits | `test_missing_wrong_blank_and_unknown_fields`, `test_field_size_limits_and_utf8_bytes`, `test_expected_shapes_and_no_partial_case_change`, `test_case_validation_on_add_and_update`, `test_exact_field_limits_are_accepted` | Invalid requests fail atomically; legal boundaries/defaults remain accepted |
+| Revisions and ordered cases | `test_stale_updates_deletes_and_missing_headers`, `test_case_mutations_require_current_collection_header`, `test_noop_updates_increment_once_and_preserve_creation_time`, `test_ordered_case_crud` | 428/400/409 behavior, case order and exactly one revision increment are preserved |
+| Immutable library snapshots | `test_snapshot_pagination_survives_changes_and_retries`, `test_collection_snapshot_preserves_edited_metadata_and_cases`, `test_program_deletion_does_not_change_case_snapshot` | Captured pages/cases retain content after edit/delete and retries |
+| Concurrent writes | `test_concurrent_updates_exactly_one_succeeds`, `test_concurrent_creates_enforce_unique_names`, `test_concurrent_case_updates_exactly_one_succeeds` | Exactly one conflicting operation succeeds and stored state agrees |
+| Real interpreter | `test_interpret_arithmetic`, `test_interpret_factorial`, `test_interpret_tuple`, `test_provided_list_library` | Correct actual types/values, including recursion and bundled library |
+| Both compiler targets and execution boundary | `test_compile_both_targets_returns_unchanged_code`, `test_compile_does_not_execute_generated_code` | Python/JavaScript code returned unchanged; `1 / 0` compiles without executing |
+| RPC validation and safe errors | `test_malformed_json`, `test_invalid_envelopes`, `test_syntax_errors`, `test_type_errors`, `test_unbound_variable_rejected`, `test_backend_failure_is_logged_without_leaking_details` | Correct protocol/phase errors; internal details stay out of response/logs |
+| Limits and closure privacy | `test_oversized_source_rejected_in_bytes`, `test_source_at_size_limit_is_accepted`, `test_function_results_hide_closure_internals` | UTF-8 byte limits enforced; closures return safe labels |
+| Actual timeout and worker cleanup | `test_timeout_stops_worker_and_batch_continues` | Slow Fibonacci times out, worker stops, later batch member/next call succeed |
+| Notifications/batches | `test_notification_reaches_dispatch_handler`, `test_notifications_suppress_method_and_parameter_errors`, `test_batch_matches_ids_and_omits_notifications` | Notifications execute without replies; call results retain IDs |
+| Self-contained source | `test_submission_runs_without_sibling_assignments` | Copied submission loads UI, rejects anonymous library access, interprets and compiles both targets without sibling folders |
+
+`test_database_regression.py` uses a **test-only authenticated Flask client**.
+It registers/logs in through real HTTP-layer calls and shares the genuine
+session/token among concurrent fixture clients without bypassing server checks.
+Responses use the retained Assign09 library schema in
+`tests/fixtures/assign09.schema.json`; auth examples use OpenAPI checks. The
+former fresh in-memory-service case now uses an independent temporary database.
+Actual same-database restart persistence is tested separately by auth/storage.
+
+`test_rpc.py` retains 38 Assign07 cases, now mounted on the integrated app with
+temporary SQLite and the actual dispatcher. Its injected internal-error test
+requires safe logging without tracebacks. Sample `.lam` libraries are bundled
+under `Assig07/LAMBDA3/mylib/`. The standalone test excludes databases, backups,
+environment files and dependency/cache directories from its temporary copy.
+
+Successful verification/execution remains real. Negative cases inject clocks,
+storage errors or transport failures as identified above; no production
+authentication bypass or test-control route is installed. See
+[SUBMISSION-CHECKLIST.md](SUBMISSION-CHECKLIST.md) for the numbered testing
+obligations and human presentation requirements. Passing tests support the
+stated local behaviors, not production security, hardware fault tolerance or
+student understanding.
