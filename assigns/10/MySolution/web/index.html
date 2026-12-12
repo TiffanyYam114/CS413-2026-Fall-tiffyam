@@ -10,38 +10,35 @@
 </head>
 <body>
   <header class="masthead">
-    <div><span class="eyebrow">A PLACE TO BUILD AND CHECK</span><h1>LAMBDA studio<span class="accent">.</span></h1>
-      <p>Keep your programs together. Turn examples into repeatable tests.</p></div>
-    <span class="tag">Local workspace</span>
+    <h1>LAMBDA studio<span class="accent">.</span></h1>
   </header>
   <main>
-    <aside class="lifetime"><strong>Durable private storage.</strong> This application manages your passwords and sessions. Saved records survive restarts and can be recovered from an administrator backup. Sessions end on restart. Unsaved edits stay in this tab during sign-in; closing or reloading the tab loses them.</aside>
-    <section class="panel" aria-labelledby="account-title">
-      <h2 id="account-title">Your account</h2>
+    <section class="panel account-panel" aria-label="Account">
       <p id="account-status" role="status">Checking session...</p>
       <p id="auth-notice" role="status" aria-live="polite"></p>
       <div id="auth-forms">
-        <p>Sign in again with the same account to continue your draft. Registration gives a generic acknowledgement whether a name is available or already in use.</p>
         <form id="login-form"><fieldset id="login-fields"><legend>Sign in</legend>
           <label for="login-username">Username</label><input id="login-username" autocomplete="username" required maxlength="32">
           <label for="login-password">Password</label><input id="login-password" type="password" autocomplete="current-password" required maxlength="512">
           <button class="primary" type="submit">Sign in</button>
         </fieldset></form>
-        <details id="register-details"><summary>Create an account</summary>
-          <p>Use a username of 3 to 32 ASCII letters, digits, underscores or hyphens, starting with a letter or digit. Passwords need 15 to 256 Unicode characters, may include spaces, and must avoid common or studio-related passwords. No composition rules. Password reset, email verification, MFA and external account recovery are unavailable.</p>
-          <form id="register-form"><fieldset id="register-fields">
+          <form id="register-form"><fieldset id="register-fields"><legend>Register</legend>
             <label for="register-username">New username</label><input id="register-username" autocomplete="username" required maxlength="32">
             <label for="register-password">New password</label><input id="register-password" type="password" autocomplete="new-password" required maxlength="512">
             <button type="submit">Register</button>
           </fieldset></form>
-        </details>
       </div>
-      <div id="signed-in" hidden><button id="logout" type="button">Sign out (keep drafts in this tab)</button>
+      <details class="account-help"><summary>Account and storage details</summary>
+        <p class="hint">Usernames: 3 to 32 letters, digits, underscores or hyphens; start with a letter or digit. Passwords: 15 to 256 characters, including spaces. Avoid common or studio-related passwords.</p>
+        <p class="hint">Registration gives the same acknowledgement for available and taken usernames. This app manages passwords and sessions; password reset, email verification and MFA are unavailable.</p>
+        <p class="hint">Saved records survive restarts and can be restored from an administrator backup. Sessions end on restart. Sign in with the same account to resume drafts in this tab; reloading or closing it loses unsaved work.</p>
+      </details>
+      <div id="signed-in" hidden><button id="logout" type="button">Sign out</button>
         <details><summary>Change password</summary>
           <form id="password-form"><fieldset id="password-fields">
             <label for="current-password">Current password</label><input id="current-password" type="password" autocomplete="current-password" required maxlength="512">
             <label for="new-password">New password</label><input id="new-password" type="password" autocomplete="new-password" required maxlength="512">
-            <button type="submit">Change password and revoke other sessions</button>
+            <button type="submit">Change password</button>
           </fieldset></form>
         </details>
       </div>

@@ -299,5 +299,5 @@ $('logout').addEventListener('click', () => accountAction(async () => {
 }));
 
 render();
-if (location.pathname === '/register') $('register-details').open = true;
+if (location.pathname === '/register') $('register-username').focus();
 accountAction(async () => { await auth.current(); await refreshWorkspace(); });

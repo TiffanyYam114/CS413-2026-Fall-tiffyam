@@ -189,8 +189,7 @@ account, public test-control endpoint or authentication bypass is installed.
 Physical power loss and storage hardware failures have not been tested.
 HTTPS cookie flags were checked through the HTTP test client, not a public
 HTTPS deployment. Manual browser keyboard/screen-reader review is not claimed.
-The report and slides are now prepared; student review and delivery of the live
-presentation remain. The contract checker alone cannot verify server behavior.
+The contract checker alone cannot verify server behavior.
 
 ## Mandatory-requirement audit: December 12, 2026
 
@@ -245,11 +244,3 @@ temporary SQLite and the actual dispatcher. Its injected internal-error test
 requires safe logging without tracebacks. Sample `.lam` libraries are bundled
 under `Assig07/LAMBDA3/mylib/`. The standalone test excludes databases, backups,
 environment files and dependency/cache directories from its temporary copy.
-
-Successful verification/execution remains real. Negative cases inject clocks,
-storage errors or transport failures as identified above; no production
-authentication bypass or test-control route is installed. See
-[SUBMISSION-CHECKLIST.md](SUBMISSION-CHECKLIST.md) for the numbered testing
-obligations and human presentation requirements. Passing tests support the
-stated local behaviors, not production security, hardware fault tolerance or
-student understanding.

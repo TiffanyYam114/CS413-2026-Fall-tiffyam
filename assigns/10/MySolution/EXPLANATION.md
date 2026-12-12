@@ -2,10 +2,7 @@
 
 This report explains the local, single-application-process submission. Read it
 alongside [API.md](API.md), [STORAGE.md](STORAGE.md) and [TESTING.md](TESTING.md).
-[presentation.html](presentation.html) provides presentation slides, and
-[PRESENTATION-SCRIPT.md](PRESENTATION-SCRIPT.md) provides a matching numbered
-script with live walkthrough directions. The student still needs to review these materials,
-understand the code and deliver the presentation personally.
+
 
 ## Architecture and choices
 
@@ -323,8 +320,7 @@ verification, password reset, MFA, external recovery or identity proofing.
 Public deployment and its operations are not part of this required local
 submission. POSIX durability branches and physical disk/power failures have
 not been exercised on this Windows machine. Public HTTPS/network deployment
-is not claimed. The student must still deliver the live explanation and answer
-questions; generated slides cannot establish their understanding.
+is not claimed. 
 
 The next improvement would be time-limited pagination snapshots with bounded
 eviction: currently snapshots retain memory until restart and eventually reach

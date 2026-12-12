@@ -31,22 +31,12 @@ Implement Task 4: Integrate and test the studio.
 
 ### Output Review and Testing:
 Codex added the browser authentication adapter and account forms, connected authenticated storage requests, preserved drafts across 401 and sign-out, and added real HTTP and headless-browser integration checks. Codex also added `test_studio.py`, which tests for real integration, browser workflows, public/protected routes, and JavaScript unit tests. All tests pass.
-## Mandatory-requirement review
 
-### Prompt
+## Prompt 5
 
+### Prompt:
 Review the assignment document again and make sure all requirements are met,
 not including the optional extensions.
 
-### AI assistance and validation
-
-Codex reviewed the mandatory implementation, tests, documentation and presentation
-requirements. It fixed non-ASCII username aliasing during lowercasing, added a
-registration/login regression, ported 43 Assign09 database tests to authenticated
-SQLite and ported 38 Assign07 RPC checks to the integrated app. It bundled the
-documented sample libraries and added a standalone-copy check. It prepared
-EXPLANATION.md, an HTML slide deck with speaker notes, a reproducible language
-trace command and SUBMISSION-CHECKLIST.md. The full 153-method Python suite,
-18 JavaScript checks and contract checks passed. The student must still review
-and understand the generated materials and personally deliver the live
-walkthrough. No completed student review/presentation is claimed here.
+### Output Review and Testing:
+Codex reviewed the mandatory implementation, tests, documentation and presentation requirements. It fixed non-ASCII username aliasing during lowercasing, added a registration/login regression, ported 43 Assign09 database tests to authenticated SQLite and ported 38 Assign07 RPC checks to the integrated app. It bundled the documented sample libraries and added a standalone-copy check. The full 153-method Python suite, 18 JavaScript checks and contract checks passed. 

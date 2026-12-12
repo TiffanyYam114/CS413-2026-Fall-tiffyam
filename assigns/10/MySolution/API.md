@@ -2,9 +2,7 @@
 
 ## Purpose and scope
 
-This is the Assignment 10 contract for REST API version 1.0. It extends the
-student's Assignment 09 contract. Tasks 1–4 provide the studio and
-password-authenticated backend. The backend includes SQLite accounts and an
+This is the Assignment 10 contract for REST API version 1.0. The backend includes SQLite accounts and an
 owner-scoped library adapter so all library routes can enforce access checks.
 Schema setup, integrity checks, online backups, and validated offline restore
 are implemented, along with account screens and real LAMBDA3 integration.

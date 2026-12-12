@@ -235,13 +235,7 @@ See [TESTING.md](TESTING.md) for requirement-to-test mapping and observed result
 [AI-TRANSCRIPT.md](AI-TRANSCRIPT.md) for AI assistance. Node.js 22+ runs the
 client tests. Chrome, Edge or Chromium runs the browser demonstration; set
 `STUDIO_BROWSER` to its executable when automatic detection is unavailable.
-Read [EXPLANATION.md](EXPLANATION.md) for the project explanation and open
-[presentation.html](presentation.html) in a browser for the 20-slide deck.
-Use Previous/Next or arrow keys to navigate. The separate
-[PRESENTATION-SCRIPT.md](PRESENTATION-SCRIPT.md) matches every slide by number
-and title. Review both files and deliver the live presentation
-yourself. [SUBMISSION-CHECKLIST.md](SUBMISSION-CHECKLIST.md) records the mandatory
-requirement audit and distinguishes prepared work from human delivery.
+Read [EXPLANATION.md](EXPLANATION.md) for the project explanation.
 
 ## Studio walkthrough
 

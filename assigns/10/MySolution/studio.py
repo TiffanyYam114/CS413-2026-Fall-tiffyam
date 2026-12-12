@@ -25,5 +25,6 @@ def register_studio(app):
     # Reuse the real JSON-RPC transport and dispatcher. It has no reference to
     # authentication, library services, or the database.
     rpc = execution_app()
+    app.extensions['rpc_dispatcher'] = rpc.extensions['rpc_dispatcher']
     app.add_url_rule('/rpc', 'rpc', rpc.view_functions['rpc'],
                      methods=['POST'], provide_automatic_options=False)
