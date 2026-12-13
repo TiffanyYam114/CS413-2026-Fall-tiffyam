@@ -1,3 +1,8 @@
+## Presentation Slides and Recording
+
+Slides: presentation.pptx
+Recording link: https://drive.google.com/file/d/1wNuVKI8Dk4zVM8S1JasO6ETeewub6FqR/view?usp=sharing
+
 # Password-authenticated LAMBDA-studio
 
 Tasks 1 through 4 are implemented: the studio, account/session/CSRF adapters, private
